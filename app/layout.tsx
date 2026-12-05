@@ -1,12 +1,29 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "@fontsource/figtree/800.css";
 import "@fontsource/source-serif-4/600.css";
 import "@fontsource/source-serif-4/400-italic.css";
+import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 
+const description = "Daily games for film people. Link two actors through their films, and name the director behind five of them.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Raccord",
-  description: "Daily games for film people.",
+  description,
+  openGraph: {
+    title: "Raccord · Daily film games",
+    description,
+    url: SITE_URL,
+    siteName: "Raccord",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Raccord · Daily film games",
+    description,
+  },
 };
 
 export const viewport: Viewport = {
@@ -19,7 +36,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }

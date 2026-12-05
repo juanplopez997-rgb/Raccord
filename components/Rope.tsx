@@ -1,8 +1,9 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import { movieById, moviesByActor, norm, personName, posterUrl, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
-import { plural, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
+import { ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
 import { RopeSim } from "@/lib/rope-sim";
+import { useT } from "@/lib/i18n";
 import Result from "./Result";
 import { Avatar, Lives, Poster } from "./ui";
 
@@ -120,11 +121,12 @@ function Actor({ id, cls, i, tag }: { id: number; cls: string; i: number; tag?: 
 }
 
 function Steps({ list }: { list: Step[] }) {
+  const { t } = useT();
   return (
     <ol className="steps">
       {list.map((s, i) => (
         <li key={i}>
-          <b>{personName(s.from)}</b> in <em>{movieById.get(s.movie)!.title}</em> with <b>{personName(s.to)}</b>
+          {t.step(personName(s.from), movieById.get(s.movie)!.title, personName(s.to))}
         </li>
       ))}
     </ol>
@@ -132,6 +134,7 @@ function Steps({ list }: { list: Step[] }) {
 }
 
 export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
+  const { t } = useT();
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<Peek | null>(null);
   const [castQuery, setCastQuery] = useState("");
@@ -173,7 +176,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   };
   const hide = () => setPeek((p) => (p?.pinned ? p : null));
 
-  // Local matches show instantly; TMDB's answer replaces them when it arrives (~200ms).
+  // Local matches show instantly; TMDB's answer is merged in when it arrives (~200ms).
   const [live, setLive] = useState<{ q: string; results: Movie[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -197,7 +200,8 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
       ctl.abort();
     };
   }, [query]);
-  const results = live && live.q === query.trim() ? live.results : searchMovies(query);
+  // TMDB's matches are added to the local ones, not swapped in, so the list doesn't jump around.
+  const results = live && live.q === query.trim() ? rankMovies([...searchMovies(query, 20), ...live.results], query) : searchMovies(query);
 
   // Fetch the film's full cast before checking it, so any film works and supporting roles count.
   const pick = async (m: Movie) => {
@@ -211,7 +215,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
     } catch {
       if (!movieById.has(m.id)) {
         setBusy(false);
-        setErr("Couldn’t load that film’s cast. Check your connection and try again.");
+        setErr(t.castError);
         return;
       }
     }
@@ -230,15 +234,15 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   const hintSpent = g.movie === null ? hintHere?.actor !== undefined : hintActor !== undefined;
   const hintButton = (
     <button className="btn g sm" disabled={g.hints >= 2 || hintSpent} onClick={() => onChange(ropeHint(g))}>
-      Hint · {2 - g.hints}
+      {t.hint} · {2 - g.hints}
     </button>
   );
   const skip = g.daily ? (
     <button className={`btn g sm push${quitting ? " warn" : ""}`} onClick={() => (quitting ? onChange(ropeGiveUp(g)) : setQuitting(true))}>
-      {quitting ? "Tap again to give up" : "Give up"}
+      {quitting ? t.tapGiveUp : t.giveUp}
     </button>
   ) : (
-    <button className="btn g sm push" onClick={onAgain}>Shuffle</button>
+    <button className="btn g sm push" onClick={onAgain}>{t.shuffle}</button>
   );
   const peekMovie = peek ? movieById.get(peek.movie) : undefined;
   const peekSrc = peekMovie ? posterUrl(peekMovie.poster, "w185") : null;
@@ -247,7 +251,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? `Daily No. ${g.num}` : "Free play"}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : t.freePlay}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
@@ -259,7 +263,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
                   i={k * 2 + 1}
                   won={won}
                   active={peek?.movie === s.movie}
-                  label={`Linked by ${m.title} (${m.year})`}
+                  label={t.linkedBy(m.title, m.year)}
                   peekRef={peekRef}
                   onEnter={(el) => show(el, s.movie, false)}
                   onLeave={hide}
@@ -281,18 +285,18 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
                 i={last + 1}
                 won={false}
                 active={peek?.movie === g.movie}
-                label={`${movieById.get(g.movie)!.title}: pick who comes next`}
+                label={t.pickNext(movieById.get(g.movie)!.title)}
                 peekRef={peekRef}
                 onEnter={(el) => show(el, g.movie!, false)}
                 onLeave={hide}
                 onTap={(el) => show(el, g.movie!, true)}
               />
-              <div className="actor ghost" style={idx(last + 2)}><span className="av">?</span><span>Who’s next?</span></div>
+              <div className="actor ghost" style={idx(last + 2)}><span className="av">?</span><span>{t.whoNext}</span></div>
             </>
           )}
           {!won && (
             <>
-              <Actor id={g.target} i={99} cls="target" tag="Target" />
+              <Actor id={g.target} i={99} cls="target" tag={t.target} />
             </>
           )}
         </div>
@@ -310,8 +314,8 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
         )}
 
         <div className="cap">
-          <span>{plural(n, "film", "films")}{n > 0 && play && " · touch a rope to see the film"}</span>
-          <span>best possible: {g.best}</span>
+          <span>{t.films(n)}{n > 0 && play && t.touchRope}</span>
+          <span>{t.bestPossible(g.best)}</span>
         </div>
       </div>
 
@@ -319,22 +323,22 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
         <div className="sec pt4">
           <div className="who">
             <Avatar id={g.cur} small />
-            <div><small>You’re on</small><b>{personName(g.cur)}</b></div>
+            <div><small>{t.youreOn}</small><b>{personName(g.cur)}</b></div>
           </div>
           <input
             id="rope-q"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && results[0] && pick(results[0])}
-            placeholder="Name a film they were in"
+            placeholder={t.nameFilm}
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
-            aria-label="Film title"
+            aria-label={t.filmTitle}
           />
           <div className="opts">
-            {busy && <p className="empty-msg">Loading the cast…</p>}
-            {!busy && query.trim().length >= 2 && !results.length && <p className="empty-msg">No films found</p>}
+            {busy && <p className="empty-msg">{t.loadingCast}</p>}
+            {!busy && query.trim().length >= 2 && !results.length && <p className="empty-msg">{t.noFilms}</p>}
             {results.map((m) => (
               <button key={m.id} className="opt" disabled={busy} onClick={() => pick(m)}>
                 <span className="l"><Poster movie={m} className="thumb" />{m.title}</span>
@@ -342,16 +346,16 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
               </button>
             ))}
           </div>
-          <p className={`msg${g.wrong ? " shake" : ""}`} key={`${g.wrong}-${g.msg}`}>{err || g.msg}</p>
+          <p className={`msg${g.wrong ? " shake" : ""}`} key={`${g.wrong}-${JSON.stringify(g.msg)}`}>{err || t.msg(g.msg)}</p>
           {hintHere && (
             <p className="hint">
-              Hint: try <b>{movieById.get(hintHere.movie)!.title}</b> ({movieById.get(hintHere.movie)!.year})
-              {hintHere.actor !== undefined && <>, then jump to <b>{personName(hintHere.actor)}</b></>}
+              {t.hintTry(movieById.get(hintHere.movie)!.title, movieById.get(hintHere.movie)!.year)}
+              {hintHere.actor !== undefined && t.thenJump(personName(hintHere.actor))}
             </p>
           )}
           <div className="tools">
             {hintButton}
-            <button className="btn g sm" disabled={!n} onClick={() => onChange(ropeUndo(g))}>Undo</button>
+            <button className="btn g sm" disabled={!n} onClick={() => onChange(ropeUndo(g))}>{t.undo}</button>
             {skip}
           </div>
         </div>
@@ -359,37 +363,37 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
 
       {play && g.movie !== null && (
         <div className="sec pt4">
-          <div className="h">Cast <b>{movieById.get(g.movie)!.title}</b></div>
+          <div className="h">{t.cast} <b>{movieById.get(g.movie)!.title}</b></div>
           {cast.length > CAST_PREVIEW && (
             <input
               id="cast-q"
               className="cast-filter"
               value={castQuery}
               onChange={(e) => setCastQuery(e.target.value)}
-              placeholder={`Filter ${cast.length} actors`}
+              placeholder={t.filterCast(cast.length)}
               autoComplete="off"
               spellCheck={false}
-              aria-label="Filter the cast"
+              aria-label={t.filterCastLabel}
             />
           )}
           <div className="cast">
             {shownCast.map((a) => (
               <button key={a} className={`opt${hintActor === a ? " hinted" : ""}`} onClick={() => onChange(ropePickActor(g, a))}>
                 <span className="l"><Avatar id={a} small />{personName(a)}</span>
-                {hintActor === a && <em>hint</em>}
+                {hintActor === a && <em>{t.hintTag}</em>}
               </button>
             ))}
-            {!cast.length && <p className="empty-msg">No new actors left in this film.</p>}
-            {cast.length > 0 && !shownCast.length && <p className="empty-msg">Nobody by that name in this cast.</p>}
+            {!cast.length && <p className="empty-msg">{t.noNewActors}</p>}
+            {cast.length > 0 && !shownCast.length && <p className="empty-msg">{t.nobodyByName}</p>}
           </div>
           {!castQuery && !fullCast && cast.length > CAST_PREVIEW && (
-            <button className="more" onClick={() => setFullCast(true)}>Show full cast ({cast.length})</button>
+            <button className="more" onClick={() => setFullCast(true)}>{t.fullCast(cast.length)}</button>
           )}
-          <p className="msg">{g.msg}</p>
-          {hintActor !== undefined && <p className="hint">Hint: jump to <b>{personName(hintActor)}</b></p>}
+          <p className="msg">{t.msg(g.msg)}</p>
+          {hintActor !== undefined && <p className="hint">{t.hintJump(personName(hintActor))}</p>}
           <div className="tools">
             {hintButton}
-            <button className="btn g sm" onClick={() => onChange(ropeUndo(g))}>Change film</button>
+            <button className="btn g sm" onClick={() => onChange(ropeUndo(g))}>{t.changeFilm}</button>
             {skip}
           </div>
         </div>
@@ -399,16 +403,16 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
         <>
           <Result
             game={g}
-            eyebrow={`${personName(g.start)} to ${personName(g.target)}`}
-            title={won ? "You made it" : g.lives > 0 ? "You gave up" : "Out of lives"}
-            lostLine="Here’s the way through."
+            eyebrow={t.aToB(personName(g.start), personName(g.target))}
+            title={won ? t.madeIt : g.lives > 0 ? t.gaveUp : t.outOfLives}
+            lostLine={t.wayThrough}
             note={note}
             onShare={onShare}
             onAgain={onAgain}
           />
           {(g.state === "lose" || n > g.best) && (
             <div className="sec pt0">
-              <div className="h">Shortest path</div>
+              <div className="h">{t.shortestPath}</div>
               <Steps list={g.path} />
             </div>
           )}

@@ -8,13 +8,8 @@ export async function GET(req: Request) {
   if (!hasTmdb()) return NextResponse.json({ error: "TMDB key not configured" }, { status: 503 });
   try {
     const r = await tmdb<{ results: TmdbMovie[] }>("/search/movie", { query: q, include_adult: "false" });
-    const lower = q.toLowerCase();
-    const results = r.results
-      .filter((m) => m.release_date)
-      .map(toMovie)
-      // keep TMDB's relevance order, but an exact title match always comes first
-      .sort((a, b) => Number(b.title.toLowerCase() === lower) - Number(a.title.toLowerCase() === lower))
-      .slice(0, 8);
+    // the client ranks these together with its own catalog matches (see rankMovies)
+    const results = r.results.filter((m) => m.release_date).map(toMovie).slice(0, 20);
     return NextResponse.json({ results });
   } catch {
     return NextResponse.json({ error: "TMDB unavailable" }, { status: 502 });

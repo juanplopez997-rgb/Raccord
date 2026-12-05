@@ -71,20 +71,54 @@ export const directorChoices: Person[] = [...byDirector.keys()]
 export const norm = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "");
 
-const movieIndex = movies.map((m) => ({ m, k: norm(m.title) }));
-export function searchMovies(q: string, limit = 6): Movie[] {
-  const n = norm(q);
-  if (n.length < 2) return [];
-  return movieIndex
-    .filter((x) => x.k.includes(n))
-    .sort(
-      (a, b) =>
-        Number(b.k === n) - Number(a.k === n) ||
-        Number(b.k.startsWith(n)) - Number(a.k.startsWith(n)) ||
-        b.m.pop - a.m.pop
-    )
+/** Title key for "is this the film they typed": no accents, punctuation or leading article. */
+const core = (s: string) =>
+  s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/^(the|a|an|el|la|los|las|le|les|il)\s+/, "")
+    .replace(/[^a-z0-9]/g, "");
+
+function within(a: string, b: string, max: number) {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++)
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (Math.min(...cur) > max) return false;
+    prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+
+/** The typed text names this title exactly, or nearly (a leading "The", a typo or two). */
+function nearExact(title: string, q: string) {
+  const t = core(title), c = core(q);
+  if (c.length < 2) return false;
+  if (t === c) return true;
+  return c.length >= 5 && within(t, c, c.length >= 10 ? 2 : 1);
+}
+
+/** A (nearly) exact title counts like ~100x the votes: typing "Paris" finds the small film called
+    "Paris" before "Midnight in Paris", but "matrix" still lists The Matrix Reloaded above a 1998
+    short also called "Matrix". */
+const EXACT_BOOST = Math.log(100);
+
+/** Most-voted films first, unless the typed text is (nearly) exactly another film's title. */
+export function rankMovies<T extends { id: number; title: string; pop: number }>(list: T[], q: string, limit = 8): T[] {
+  const seen = new Set<number>();
+  return list
+    .filter((m) => !seen.has(m.id) && seen.add(m.id))
+    .map((m) => ({ m, score: Math.log(m.pop + 1) + (nearExact(m.title, q) ? EXACT_BOOST : 0) }))
+    .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((x) => x.m);
+}
+
+const movieIndex = movies.map((m) => ({ m, k: norm(m.title) }));
+export function searchMovies(q: string, limit = 8): Movie[] {
+  const n = norm(q);
+  if (n.length < 2) return [];
+  return rankMovies(movieIndex.filter((x) => x.k.includes(n) || nearExact(x.m.title, q)).map((x) => x.m), q, limit);
 }
 
 const directorIndex = directorChoices.map((p) => ({ p, k: norm(p.name) }));

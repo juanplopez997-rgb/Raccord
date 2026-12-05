@@ -1,4 +1,4 @@
-import { filmographies, movieById, moviesByActor, personName, ropePool } from "./catalog";
+import { filmographies, movieById, moviesByActor, ropePool } from "./catalog";
 
 /* ---------- dates and seeds ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -33,7 +33,15 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 export const initials = (name: string) => name.split(/[\s-]+/).map((w) => w[0]).join(".") + ".";
 
 export type Result = { stars: number; points: number; bucket: number; summary: string; share: string };
-type Base = { daily: boolean; num: number; lives: number; state: "play" | "win" | "lose"; msg: string; saved?: boolean; result?: Result };
+/** A status line, kept language-neutral and worded at render time (lib/i18n). Old saves may hold plain text. */
+export type Msg =
+  | ""
+  | string
+  | { k: "dupFilm" | "noLead" | "noPath" }
+  | { k: "notInCast"; actor: number; movie: number }
+  | { k: "tried"; person: number }
+  | { k: "notIt"; person: number; reveal: boolean };
+type Base = { daily: boolean; num: number; lives: number; state: "play" | "win" | "lose"; msg: Msg; saved?: boolean; result?: Result };
 
 /* ---------- Rope ---------- */
 export type Step = { from: number; movie: number; to: number };
@@ -109,9 +117,9 @@ export function ropePickMovie(g: RopeGame, movieId: number): RopeGame {
   if (g.state !== "play") return g;
   const m = movieById.get(movieId);
   if (!m) return g;
-  if (g.chain.some((s) => s.movie === movieId)) return { ...g, msg: "That film is already in your path." };
+  if (g.chain.some((s) => s.movie === movieId)) return { ...g, msg: { k: "dupFilm" } };
   if (!m.cast.includes(g.cur)) {
-    const next = { ...g, lives: g.lives - 1, wrong: g.wrong + 1, msg: `${personName(g.cur)} isn’t in our cast list for ${m.title}.` };
+    const next: RopeGame = { ...g, lives: g.lives - 1, wrong: g.wrong + 1, msg: { k: "notInCast", actor: g.cur, movie: movieId } };
     return next.lives < 1 ? finishRope(next, false) : next;
   }
   if (m.cast.includes(g.target))
@@ -157,7 +165,7 @@ export function ropeHint(g: RopeGame): RopeGame {
   if (g.movie !== null) {
     if (here?.movie === g.movie && here.actor !== undefined) return g;
     const a = bestActorIn(g, g.movie);
-    if (a === null) return { ...g, msg: "Nobody in this film leads to the target. Change film." };
+    if (a === null) return { ...g, msg: { k: "noLead" } };
     return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: g.movie, actor: a } };
   }
   if (here?.actor !== undefined) return g; // both levels already shown for this step
@@ -166,7 +174,7 @@ export function ropeHint(g: RopeGame): RopeGame {
     if (a !== null) return { ...g, msg: "", hints: g.hints + 1, hint: { ...here, actor: a } };
   }
   const p = shortestPath(g.cur, g.target, new Set(g.chain.map((s) => s.movie)));
-  if (!p) return { ...g, msg: "No path from here without reusing a film. Undo a step." };
+  if (!p) return { ...g, msg: { k: "noPath" } };
   return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: p[0].movie } };
 }
 
@@ -210,11 +218,10 @@ function finishDirector(g: DirectorGame, win: boolean): DirectorGame {
 
 export function directorGuess(g: DirectorGame, personId: number): DirectorGame {
   if (g.state !== "play") return g;
-  const name = personName(personId);
-  if (g.guessed.includes(personId)) return { ...g, msg: `You already tried ${name}.` };
+  if (g.guessed.includes(personId)) return { ...g, msg: { k: "tried", person: personId } };
   if (personId === filmographies[g.index].director) return finishDirector(g, true);
   const reveal = g.shown < 5;
-  const next = { ...g, guessed: [...g.guessed, personId], lives: g.lives - 1, wrong: g.wrong + 1, shown: reveal ? g.shown + 1 : g.shown, msg: `Not ${name}.` + (reveal ? " Another film revealed." : "") };
+  const next: DirectorGame = { ...g, guessed: [...g.guessed, personId], lives: g.lives - 1, wrong: g.wrong + 1, shown: reveal ? g.shown + 1 : g.shown, msg: { k: "notIt", person: personId, reveal } };
   return next.lives < 1 ? finishDirector(next, false) : next;
 }
 
@@ -227,3 +234,16 @@ export const directorGiveUp = (g: DirectorGame): DirectorGame => (g.state === "p
 
 export type Game = RopeGame | DirectorGame;
 export type GameId = Game["kind"];
+
+/** The spoiler-free result people paste in chats, in the player's language, ending with a link to play. */
+export function shareText(g: Game, lang: "en" | "es", url: string): string {
+  const r = g.result;
+  if (!r) return "";
+  const tag = g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`) : lang === "es" ? " · juego libre" : " · free play";
+  const squares =
+    g.kind === "rope"
+      ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
+      : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
+  const line = g.state === "win" ? `${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}\n${url}`;
+}

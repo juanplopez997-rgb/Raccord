@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { people, photoUrl, posterUrl, type Movie } from "@/lib/catalog";
+import { useT } from "@/lib/i18n";
 
 export function Poster({ movie, className = "" }: { movie: Movie; className?: string }) {
   const src = posterUrl(movie.poster);
@@ -26,8 +27,9 @@ export function Avatar({ id, small }: { id: number; small?: boolean }) {
 }
 
 export function Stars({ n, className = "" }: { n: number; className?: string }) {
+  const { t } = useT();
   return (
-    <span className={className} aria-label={`${n} of 3 stars`}>
+    <span className={className} aria-label={t.stars(n)}>
       {"★".repeat(n)}
       <s>{"★".repeat(3 - n)}</s>
     </span>
@@ -35,8 +37,9 @@ export function Stars({ n, className = "" }: { n: number; className?: string }) 
 }
 
 export function Lives({ n }: { n: number }) {
+  const { t } = useT();
   return (
-    <span className="lives" aria-label={`${n} lives left`}>
+    <span className="lives" aria-label={t.lives(n)}>
       {[0, 1, 2].map((i) => (
         <span key={i} className={i < n ? "" : "off"}>♥</span>
       ))}

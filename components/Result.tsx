@@ -1,5 +1,7 @@
 "use client";
-import type { Game } from "@/lib/game";
+import { shareText, type Game } from "@/lib/game";
+import { useT } from "@/lib/i18n";
+import { SITE_HOST } from "@/lib/site";
 import { Countdown, Stars } from "./ui";
 
 type Props = {
@@ -13,6 +15,7 @@ type Props = {
 };
 
 export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain }: Props) {
+  const { lang, t } = useT();
   const r = game.result!;
   const win = game.state === "win";
   return (
@@ -22,17 +25,17 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
       {win ? (
         <>
           <div className="big"><Stars n={r.stars} /></div>
-          <p>{r.summary} · <b>{r.points} pts</b></p>
+          <p>{t.summary(game)} · <b>{r.points} {t.pts}</b></p>
         </>
       ) : (
         <p>{lostLine}</p>
       )}
-      <div className="share">{r.share}</div>
+      <div className="share">{shareText(game, lang, SITE_HOST)}</div>
       <div className="tools">
-        <button className="btn" onClick={onShare}>{note || "Share"}</button>
-        <button className="btn g" onClick={onAgain}>Play again</button>
+        <button className="btn" onClick={onShare}>{note || t.share}</button>
+        <button className="btn g" onClick={onAgain}>{t.playAgain}</button>
       </div>
-      {game.daily && <p className="nx">Next challenge in <Countdown /></p>}
+      {game.daily && <p className="nx">{t.nextChallenge} <Countdown /></p>}
     </div>
   );
 }

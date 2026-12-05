@@ -1,0 +1,294 @@
+"use client";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { movieById, personName } from "./catalog";
+import type { Game, GameId, Msg } from "./game";
+
+export type Lang = "en" | "es";
+
+const film = (id: number) => movieById.get(id)?.title ?? "?";
+const n_ = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const en = {
+  locale: "en-US",
+  tagline: "Daily games for film people.",
+  games: {
+    rope: { tagline: "actor to actor", dist: ["Optimal", "+1", "+2", "+3", "✕"] },
+    director: { tagline: "behind the camera", dist: ["No clues", "1", "2", "3+", "✕"] },
+  } as Record<GameId, { tagline: string; dist: string[] }>,
+  // home
+  notPlayed: "Not played",
+  missed: "Missed",
+  playToday: (name: string) => `Play today’s ${name}`,
+  freePlay: "Free play",
+  daily: "Daily",
+  streak: (n: number) => <><b>{n}</b> day streak</>,
+  nextIn: "Next in",
+  // app chrome
+  home: "Home",
+  stats: "Stats",
+  howToPlay: "How to play",
+  share: "Share",
+  shareResult: "Share result",
+  copied: "Copied",
+  copyText: "Copy the text",
+  loadError: "Something went wrong loading this game.",
+  language: "Language",
+  // stats
+  played: "Played",
+  won: "Won",
+  streakShort: "Streak",
+  best: "Best",
+  distribution: "Distribution",
+  dailies: (n: number) => n_(n, "daily", "dailies"),
+  today: "Today",
+  notPlayedYet: "Not played yet",
+  view: "View",
+  play: "Play",
+  // help
+  helpHero: "Two games. One new challenge each day.",
+  helpRope: "You get two actors. Name a film the current actor was in, then pick who from its cast you jump to next, until you reach the target. Every wrong film costs a life. Using more films than the minimum, or asking for hints, costs stars.",
+  helpDirector: "You see three films by the same director. Every wrong guess or clue reveals another film, up to five, and then the director’s initials. Three misses and you’re out.",
+  helpDailyTitle: "Daily & streaks",
+  helpDaily: "Each game has one daily challenge, the same for everyone. Win on consecutive days to build a streak. Free play doesn’t count toward your stats.",
+  startPlaying: "Start playing",
+  credits: "Credits",
+  tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
+  // intro
+  introRope: "Link two actors through the films they share.",
+  introDirector: "Name who made them. Fewer clues, more stars.",
+  playChallenges: "Play today’s challenges",
+  howScoring: "How scoring works",
+  // shared game bits
+  no: "No.",
+  dailyNo: (n: number) => `Daily No. ${n}`,
+  hint: "Hint",
+  giveUp: "Give up",
+  tapGiveUp: "Tap again to give up",
+  shuffle: "Shuffle",
+  playAgain: "Play again",
+  nextChallenge: "Next challenge in",
+  pts: "pts",
+  stars: (n: number) => `${n} of 3 stars`,
+  lives: (n: number) => `${n} lives left`,
+  // rope
+  films: (n: number) => n_(n, "film", "films"),
+  touchRope: " · touch a rope to see the film",
+  bestPossible: (n: number) => `best possible: ${n}`,
+  linkedBy: (title: string, year: number) => `Linked by ${title} (${year})`,
+  pickNext: (title: string) => `${title}: pick who comes next`,
+  whoNext: "Who’s next?",
+  target: "Target",
+  youreOn: "You’re on",
+  nameFilm: "Name a film they were in",
+  filmTitle: "Film title",
+  loadingCast: "Loading the cast…",
+  noFilms: "No films found",
+  castError: "Couldn’t load that film’s cast. Check your connection and try again.",
+  hintTry: (title: string, year: number) => <>Hint: try <b>{title}</b> ({year})</>,
+  thenJump: (name: string) => <>, then jump to <b>{name}</b></>,
+  hintJump: (name: string) => <>Hint: jump to <b>{name}</b></>,
+  hintTag: "hint",
+  undo: "Undo",
+  cast: "Cast",
+  filterCast: (n: number) => `Filter ${n} actors`,
+  filterCastLabel: "Filter the cast",
+  noNewActors: "No new actors left in this film.",
+  nobodyByName: "Nobody by that name in this cast.",
+  fullCast: (n: number) => `Show full cast (${n})`,
+  changeFilm: "Change film",
+  aToB: (a: string, b: string) => `${a} to ${b}`,
+  madeIt: "You made it",
+  gaveUp: "You gave up",
+  outOfLives: "Out of lives",
+  wayThrough: "Here’s the way through.",
+  shortestPath: "Shortest path",
+  step: (a: string, m: string, b: string) => <><b>{a}</b> in <em>{m}</em> with <b>{b}</b></>,
+  // director
+  initials: "Initials",
+  whoDirected: "Who directed these films?",
+  ofFive: (n: number) => `${n} of 5`,
+  directorName: "Director’s name",
+  notInCatalog: "Not in the catalog",
+  anotherFilm: "Another film",
+  guesses: "Guesses",
+  directedBy: "Directed by",
+  gaveUpThis: "You gave up on this one.",
+  outOfLivesDir: "Out of lives. Better luck tomorrow.",
+  // results
+  summary: (g: Game) =>
+    g.kind === "rope"
+      ? `${n_(g.chain.length, "film", "films")} (best ${g.best})`
+      : g.wrong + g.hints ? n_(g.wrong + g.hints, "clue", "clues") : "No clues",
+  msg: (m: Msg): string => {
+    if (!m || typeof m === "string") return m || "";
+    switch (m.k) {
+      case "dupFilm": return "That film is already in your path.";
+      case "notInCast": return `${personName(m.actor)} isn’t in our cast list for ${film(m.movie)}.`;
+      case "noLead": return "Nobody in this film leads to the target. Change film.";
+      case "noPath": return "No path from here without reusing a film. Undo a step.";
+      case "tried": return `You already tried ${personName(m.person)}.`;
+      case "notIt": return `Not ${personName(m.person)}.` + (m.reveal ? " Another film revealed." : "");
+    }
+  },
+};
+
+type Dict = typeof en;
+
+const es: Dict = {
+  locale: "es-AR",
+  tagline: "Juegos diarios para gente de cine.",
+  games: {
+    rope: { tagline: "de actor a actor", dist: ["Óptimo", "+1", "+2", "+3", "✕"] },
+    director: { tagline: "detrás de cámara", dist: ["Sin pistas", "1", "2", "3+", "✕"] },
+  },
+  notPlayed: "Sin jugar",
+  missed: "Perdido",
+  playToday: (name) => `Jugar el ${name} de hoy`,
+  freePlay: "Juego libre",
+  daily: "Diario",
+  streak: (n) => <><b>{n}</b> {n === 1 ? "día" : "días"} de racha</>,
+  nextIn: "Próximo en",
+  home: "Inicio",
+  stats: "Estadísticas",
+  howToPlay: "Cómo jugar",
+  share: "Compartir",
+  shareResult: "Compartir resultado",
+  copied: "Copiado",
+  copyText: "Copiá el texto",
+  loadError: "Algo salió mal al cargar este juego.",
+  language: "Idioma",
+  played: "Jugados",
+  won: "Ganados",
+  streakShort: "Racha",
+  best: "Mejor",
+  distribution: "Distribución",
+  dailies: (n) => n_(n, "diario", "diarios"),
+  today: "Hoy",
+  notPlayedYet: "Todavía no jugaste",
+  view: "Ver",
+  play: "Jugar",
+  helpHero: "Dos juegos. Un desafío nuevo cada día.",
+  helpRope: "Te damos dos actores. Nombrá una película en la que actuó el actor actual y elegí a quién de ese elenco saltás, hasta llegar al objetivo. Cada película equivocada te cuesta una vida. Usar más películas que el mínimo, o pedir pistas, te cuesta estrellas.",
+  helpDirector: "Ves tres películas del mismo director. Cada intento fallido o pista revela otra película, hasta cinco, y después las iniciales del director. Con tres errores, perdés.",
+  helpDailyTitle: "Diario y rachas",
+  helpDaily: "Cada juego tiene un desafío diario, el mismo para todos. Ganá días seguidos para armar una racha. El juego libre no cuenta para tus estadísticas.",
+  startPlaying: "Empezar a jugar",
+  credits: "Créditos",
+  tmdb: "Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.",
+  introRope: "Uní dos actores a través de las películas que compartieron.",
+  introDirector: "Adiviná quién las dirigió. Menos pistas, más estrellas.",
+  playChallenges: "Jugar los desafíos de hoy",
+  howScoring: "Cómo se puntúa",
+  no: "N.º",
+  dailyNo: (n) => `Diario N.º ${n}`,
+  hint: "Pista",
+  giveUp: "Me rindo",
+  tapGiveUp: "Tocá de nuevo para rendirte",
+  shuffle: "Otro",
+  playAgain: "Jugar de nuevo",
+  nextChallenge: "Próximo desafío en",
+  pts: "pts",
+  stars: (n) => `${n} de 3 estrellas`,
+  lives: (n) => `${n} vidas restantes`,
+  films: (n) => n_(n, "película", "películas"),
+  touchRope: " · tocá una cuerda para ver la película",
+  bestPossible: (n) => `mínimo posible: ${n}`,
+  linkedBy: (title, year) => `Unidos por ${title} (${year})`,
+  pickNext: (title) => `${title}: elegí quién sigue`,
+  whoNext: "¿Quién sigue?",
+  target: "Objetivo",
+  youreOn: "Estás en",
+  nameFilm: "Nombrá una película en la que actuó",
+  filmTitle: "Título de la película",
+  loadingCast: "Cargando el elenco…",
+  noFilms: "No se encontraron películas",
+  castError: "No se pudo cargar el elenco de esa película. Revisá tu conexión y probá de nuevo.",
+  hintTry: (title, year) => <>Pista: probá con <b>{title}</b> ({year})</>,
+  thenJump: (name) => <> y después saltá a <b>{name}</b></>,
+  hintJump: (name) => <>Pista: saltá a <b>{name}</b></>,
+  hintTag: "pista",
+  undo: "Deshacer",
+  cast: "Elenco",
+  filterCast: (n) => `Filtrar ${n} actores`,
+  filterCastLabel: "Filtrar el elenco",
+  noNewActors: "No quedan actores nuevos en esta película.",
+  nobodyByName: "No hay nadie con ese nombre en este elenco.",
+  fullCast: (n) => `Ver elenco completo (${n})`,
+  changeFilm: "Cambiar película",
+  aToB: (a, b) => `De ${a} a ${b}`,
+  madeIt: "¡Lo lograste!",
+  gaveUp: "Te rendiste",
+  outOfLives: "Sin vidas",
+  wayThrough: "Este era el camino.",
+  shortestPath: "Camino más corto",
+  step: (a, m, b) => <><b>{a}</b> en <em>{m}</em> con <b>{b}</b></>,
+  initials: "Iniciales",
+  whoDirected: "¿Quién dirigió estas películas?",
+  ofFive: (n) => `${n} de 5`,
+  directorName: "Nombre del director",
+  notInCatalog: "No está en el catálogo",
+  anotherFilm: "Otra película",
+  guesses: "Intentos",
+  directedBy: "Dirigida por",
+  gaveUpThis: "Te rendiste con esta.",
+  outOfLivesDir: "Sin vidas. Mañana hay otro.",
+  summary: (g) =>
+    g.kind === "rope"
+      ? `${n_(g.chain.length, "película", "películas")} (mínimo ${g.best})`
+      : g.wrong + g.hints ? n_(g.wrong + g.hints, "pista", "pistas") : "Sin pistas",
+  msg: (m) => {
+    if (!m || typeof m === "string") return m || "";
+    switch (m.k) {
+      case "dupFilm": return "Esa película ya está en tu camino.";
+      case "notInCast": return `${personName(m.actor)} no figura en el elenco de ${film(m.movie)}.`;
+      case "noLead": return "Nadie en esta película lleva al objetivo. Cambiá de película.";
+      case "noPath": return "No hay camino desde acá sin repetir una película. Deshacé un paso.";
+      case "tried": return `Ya probaste con ${personName(m.person)}.`;
+      case "notIt": return `No es ${personName(m.person)}.` + (m.reveal ? " Se revela otra película." : "");
+    }
+  },
+};
+
+const DICTS: Record<Lang, Dict> = { en, es };
+const KEY = "dissolve:lang";
+
+const Ctx = createContext<{ lang: Lang; t: Dict; setLang: (l: Lang) => void }>({ lang: "en", t: en, setLang: () => {} });
+
+export function LangProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>("en");
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(KEY) === "es") setLangState("es");
+    } catch {
+      /* storage blocked: stay in English */
+    }
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+  const setLang = (l: Lang) => {
+    setLangState(l);
+    try {
+      localStorage.setItem(KEY, l);
+    } catch {
+      /* the choice still applies for this visit */
+    }
+  };
+  return <Ctx.Provider value={{ lang, t: DICTS[lang], setLang }}>{children}</Ctx.Provider>;
+}
+
+export const useT = () => useContext(Ctx);
+
+/** EN / ES switch. */
+export function LangToggle({ className = "" }: { className?: string }) {
+  const { lang, t, setLang } = useT();
+  return (
+    <div className={`lang ${className}`} role="group" aria-label={t.language}>
+      {(["en", "es"] as const).map((l) => (
+        <button key={l} className={l === lang ? "on" : ""} aria-pressed={l === lang} onClick={() => setLang(l)}>
+          {l.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
