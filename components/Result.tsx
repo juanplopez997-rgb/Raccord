@@ -30,6 +30,13 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
       ) : (
         <p>{lostLine}</p>
       )}
+      {r.weird !== undefined && (
+        <div className="weird" title={t.weirdHelp}>
+          <div className="wl"><span>{t.weirdLabel}</span><b>{r.weird}<small>/100</small></b><i>{t.weirdTier(r.weird)}</i></div>
+          <div className="wb" aria-hidden><em style={{ width: `${Math.max(3, r.weird)}%` }} /></div>
+          <p>{t.weirdHelp}</p>
+        </div>
+      )}
       <div className="share">{shareText(game, lang, SITE_HOST)}</div>
       <div className="tools">
         <button className="btn" onClick={onShare}>{note || t.share}</button>

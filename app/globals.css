@@ -146,6 +146,15 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .res p b { color: #fff; font-weight: 600; }
 .share { margin: 18px auto 0; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--mu); white-space: pre-wrap; background: var(--sf2); border-radius: 3px; padding: 10px 14px; text-align: left; display: inline-block; }
 .res .tools { justify-content: center; margin-top: 16px; }
+.weird { max-width: 300px; margin: 18px auto 0; text-align: left; }
+.weird .wl { display: flex; align-items: baseline; gap: 8px; }
+.weird .wl span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
+.weird .wl b { font: 600 20px var(--serif); color: #fff; font-variant-numeric: tabular-nums; }
+.weird .wl b small { display: inline; font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--dim); }
+.weird .wl i { margin-left: auto; font: italic 400 15px var(--serif); color: var(--b); }
+.weird .wb { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--sf); overflow: hidden; }
+.weird .wb em { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--g), var(--b) 55%, #c08cff); }
+.res .weird p { margin-top: 6px; font-size: 12px; color: var(--dim); }
 .res .nx { margin-top: 16px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); }

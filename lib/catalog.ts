@@ -52,7 +52,8 @@ for (const m of movies)
     else byDirector.set(d, [m]);
   }
 
-/** Directors with 5+ films. Their 5 best-known films are shown least-known first, so the first clues are the hardest. */
+/** Directors with 5+ films. Their 5 best-known films are shown least-known first, so the first clues are the hardest.
+    Saved games point into this list by position: don't reorder or filter it. */
 export const filmographies: Filmography[] = [...byDirector.entries()]
   .filter(([, fs]) => fs.length >= 5)
   .map(([director, fs]) => ({
@@ -60,6 +61,19 @@ export const filmographies: Filmography[] = [...byDirector.entries()]
     films: [...fs].sort((a, b) => b.pop - a.pop).slice(0, 5).reverse(),
   }))
   .sort((a, b) => a.director - b.director);
+
+/** Positions usable as dailies: the director's best-known film is widely seen (7,000+ TMDB votes), and
+    duos who direct together (the Coens, the Russos...) count once, since both would make the same puzzle. */
+const seenSets = new Set<string>();
+export const dailyDirectors: number[] = filmographies.flatMap((f, i) => {
+  const key = f.films.map((m) => m.id).sort().join(",");
+  if (f.films[4].pop < 7000 || seenSets.has(key)) return [];
+  seenSets.add(key);
+  return [i];
+});
+
+/** Anyone who directed all five films is a right answer (either Russo brother, either Coen...). */
+export const directedAll = (f: Filmography, person: number) => f.films.every((m) => m.directors.includes(person));
 
 /** Every director in the catalog, so the guess list doesn't give the answer away. */
 export const directorChoices: Person[] = [...byDirector.keys()]

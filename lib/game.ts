@@ -1,4 +1,4 @@
-import { filmographies, movieById, moviesByActor, ropePool } from "./catalog";
+import { dailyDirectors, directedAll, filmographies, movieById, moviesByActor, ropePool } from "./catalog";
 
 /* ---------- dates and seeds ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -32,7 +32,23 @@ export const starsText = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const initials = (name: string) => name.split(/[\s-]+/).map((w) => w[0]).join(".") + ".";
 
-export type Result = { stars: number; points: number; bucket: number; summary: string; share: string };
+export type Result = { stars: number; points: number; bucket: number; summary: string; share: string; weird?: number };
+
+/* ---------- weirdness ----------
+   How far off the beaten track a Rope went, 0 to 100, from TMDB vote counts: a film with 42,000+ votes
+   (Interstellar) is 0, one with 50 or fewer is 100, on a log scale. Each film the player chose counts,
+   and so does each actor they jumped to, rated by the most-voted film we know them from. */
+const WEIRD_TOP = Math.log(42000), WEIRD_BOTTOM = Math.log(50);
+const obscurity = (votes: number) => Math.min(1, Math.max(0, (WEIRD_TOP - Math.log(votes + 1)) / (WEIRD_TOP - WEIRD_BOTTOM)));
+const actorVotes = (a: number) => Math.max(0, ...(moviesByActor.get(a) ?? []).map((id) => movieById.get(id)?.pop ?? 0));
+
+export function weirdness(g: RopeGame): number | undefined {
+  if (!g.chain.length) return undefined;
+  const films = g.chain.map((s) => obscurity(movieById.get(s.movie)?.pop ?? 0));
+  const actors = g.chain.filter((s) => s.to !== g.target).map((s) => obscurity(actorVotes(s.to)));
+  const all = [...films, ...actors];
+  return Math.round((100 * all.reduce((a, b) => a + b, 0)) / all.length);
+}
 /** A status line, kept language-neutral and worded at render time (lib/i18n). Old saves may hold plain text. */
 export type Msg =
   | ""
@@ -100,7 +116,8 @@ function finishRope(g: RopeGame, win: boolean): RopeGame {
   const n = g.chain.length;
   const tag = g.daily ? ` No. ${g.num}` : " · free play";
   const squares = g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong);
-  if (!win) return { ...g, state: "lose", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Rope${tag}\n✕ ${squares}` } };
+  const weird = weirdness(g);
+  if (!win) return { ...g, state: "lose", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Rope${tag}\n✕ ${squares}`, weird } };
   const stars = n === g.best && !g.hints ? 3 : n <= g.best + 1 ? 2 : 1;
   const points = Math.max(50, 1000 - 150 * (n - g.best) - 100 * g.wrong - 120 * g.hints);
   return {
@@ -109,6 +126,7 @@ function finishRope(g: RopeGame, win: boolean): RopeGame {
       stars, points, bucket: Math.min(n - g.best, 3),
       summary: `${plural(n, "film", "films")} (best ${g.best})`,
       share: `Raccord · Rope${tag}\n${starsText(stars)}  ${points} pts\n${squares}`,
+      weird,
     },
   };
 }
@@ -192,9 +210,25 @@ export type DirectorGame = Base & {
   guessed: number[];
 };
 
+/** From day 6 on, dailies walk a fixed shuffle of the daily pool, so no director repeats until all have come up. */
+const SHUFFLE_FROM = 6;
+const directorOrder = (() => {
+  const order = [...dailyDirectors];
+  const r = rng(20261206);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = (r() * (i + 1)) | 0;
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+})();
+
 export function newDirector(daily: boolean, avoid?: number): DirectorGame {
   if (!filmographies.length) throw new Error("No director in this catalog has 5 films.");
-  let index = (rng(seedFor(daily, 7))() * filmographies.length) | 0;
+  const day = dayNumber();
+  let index =
+    daily && day >= SHUFFLE_FROM && directorOrder.length
+      ? directorOrder[(day - SHUFFLE_FROM) % directorOrder.length]
+      : (rng(seedFor(daily, 7))() * filmographies.length) | 0;
   if (!daily && avoid === index) index = (index + 1) % filmographies.length;
   return { kind: "director", daily, num: dayNumber(), lives: 3, state: "play", msg: "", index, shown: 3, wrong: 0, hints: 0, initials: false, guessed: [] };
 }
@@ -219,7 +253,8 @@ function finishDirector(g: DirectorGame, win: boolean): DirectorGame {
 export function directorGuess(g: DirectorGame, personId: number): DirectorGame {
   if (g.state !== "play") return g;
   if (g.guessed.includes(personId)) return { ...g, msg: { k: "tried", person: personId } };
-  if (personId === filmographies[g.index].director) return finishDirector(g, true);
+  const f = filmographies[g.index];
+  if (personId === f.director || directedAll(f, personId)) return finishDirector(g, true);
   const reveal = g.shown < 5;
   const next: DirectorGame = { ...g, guessed: [...g.guessed, personId], lives: g.lives - 1, wrong: g.wrong + 1, shown: reveal ? g.shown + 1 : g.shown, msg: { k: "notIt", person: personId, reveal } };
   return next.lives < 1 ? finishDirector(next, false) : next;
@@ -245,5 +280,6 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
       : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
   const line = g.state === "win" ? `${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}\n${url}`;
+  const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}\n${url}`;
 }
