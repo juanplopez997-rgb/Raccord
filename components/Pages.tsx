@@ -6,7 +6,7 @@ import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
 export const GAMES: Record<GameId, { name: string; tagline: string; cover: string; dist: string[] }> = {
   rope: { name: "Rope", tagline: "actor to actor", cover: "/covers/rope.jpg", dist: ["Optimal", "+1", "+2", "+3", "✕"] },
-  director: { name: "Director", tagline: "name the auteur", cover: "/covers/director.jpg", dist: ["No clues", "1", "2", "3+", "✕"] },
+  director: { name: "Director", tagline: "behind the camera", cover: "/covers/director.jpg", dist: ["No clues", "1", "2", "3+", "✕"] },
 };
 const IDS: GameId[] = ["rope", "director"];
 
