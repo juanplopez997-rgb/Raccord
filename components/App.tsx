@@ -80,7 +80,7 @@ export default function App() {
   if (!ready) return <main />;
 
   const title =
-    view === "home" ? <span className="wm"><i />Raccord</span>
+    view === "home" ? null
     : view === "stats" ? "Stats"
     : view === "help" ? "How to play"
     : GAMES[view].name;

@@ -17,43 +17,29 @@ function Status({ id }: { id: GameId }) {
 }
 
 export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => void; stats: (id: GameId) => void }) {
+  const date = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const streak = Math.max(...IDS.map((id) => currentStreak(getStats(id))));
   return (
     <>
-      <div className="hero"><p>Daily games for film people.</p></div>
-      <div className="sec">
-        <div className="h">Today’s challenges <b>No. {dayNumber()}</b></div>
-        <div className="games">
-          {IDS.map((id) => (
-            <button key={id} className="gm" onClick={() => open(id, "d")}>
-              <div className={`cov${id === "rope" ? " kb" : ""}`}>
-                <img src={GAMES[id].cover} alt="" />
-                <div className="ct"><b>{GAMES[id].name}</b><i>{GAMES[id].tagline}</i></div>
-              </div>
-              <Status id={id} />
-            </button>
-          ))}
-        </div>
+      <div className="mast">
+        <h2 className="lock"><span className="mark" aria-hidden><i /><i /><i /></span>Raccord</h2>
+        <div className="slate"><b>No. {dayNumber()}</b><span>{date}</span></div>
       </div>
-      <div className="sec pb0"><div className="h">Free play</div></div>
-      <div className="list">
+      <div className="decks">
         {IDS.map((id) => (
-          <button key={id} className="li" onClick={() => open(id, "n")}>
-            <span>{GAMES[id].name}</span><small>unlimited</small>
-          </button>
+          <div key={id} className={`deck${id === "rope" ? " kb" : ""}`}>
+            <button className="play" onClick={() => open(id, "d")} aria-label={`Play today’s ${GAMES[id].name}`}>
+              <img src={GAMES[id].cover} alt="" />
+              <span className="chip"><Status id={id} /></span>
+              <span className="ct"><b>{GAMES[id].name}</b><i>{GAMES[id].tagline}</i></span>
+            </button>
+            <button className="free" onClick={() => open(id, "n")}>Free play</button>
+          </div>
         ))}
       </div>
-      <div className="sec pb0"><div className="h">Streaks</div></div>
-      <div className="list">
-        {IDS.map((id) => {
-          const s = getStats(id);
-          return (
-            <button key={id} className="li" onClick={() => stats(id)}>
-              <span>{GAMES[id].name}</span>
-              <small>{plural(currentStreak(s), "day", "days")} · best {s.best}</small>
-            </button>
-          );
-        })}
-        <div className="li plain"><span>Next challenge</span><small><Countdown /></small></div>
+      <div className="foot">
+        <button onClick={() => stats("rope")}><b>{streak}</b> day streak</button>
+        <span>Next in <Countdown /></span>
       </div>
       {SOURCE === "sample" && (
         <p className="note">Running on the sample catalog. Add a TMDB key and run <code>npm run data</code> to load real films, faces and posters.</p>
