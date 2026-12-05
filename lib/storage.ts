@@ -1,0 +1,65 @@
+import { dayKey, yesterdayKey, type Game, type GameId } from "./game";
+
+// Stats live in this browser only. Accounts and a database come later.
+const PREFIX = "dissolve:";
+function get<T>(key: string, fallback: T): T {
+  try {
+    const v = localStorage.getItem(PREFIX + key);
+    return v == null ? fallback : (JSON.parse(v) as T);
+  } catch {
+    return fallback;
+  }
+}
+function set(key: string, value: unknown) {
+  try {
+    localStorage.setItem(PREFIX + key, JSON.stringify(value));
+  } catch {
+    /* storage unavailable: the game still works, it just doesn't remember */
+  }
+}
+
+export type Stats = { played: number; won: number; streak: number; best: number; last: string | null; dist: number[] };
+const EMPTY: Stats = { played: 0, won: 0, streak: 0, best: 0, last: null, dist: [0, 0, 0, 0, 0] };
+
+export const getStats = (id: GameId) => get<Stats>("stats:" + id, EMPTY);
+export const currentStreak = (s: Stats) => (s.last === dayKey() || s.last === yesterdayKey() ? s.streak : 0);
+
+type Saved = { day: string; game: Game };
+/** Today's daily game: finished or in progress. */
+export function loadDaily(id: GameId): Game | null {
+  const done = get<Saved | null>("day:" + id, null);
+  if (done && done.day === dayKey()) return done.game;
+  const cur = get<Saved | null>("cur:" + id, null);
+  return cur && cur.day === dayKey() ? cur.game : null;
+}
+export const todaysResult = (id: GameId): Game | null => {
+  const done = get<Saved | null>("day:" + id, null);
+  return done && done.day === dayKey() ? done.game : null;
+};
+export const saveProgress = (g: Game) => set("cur:" + g.kind, { day: dayKey(), game: g });
+
+/** Records a finished daily game once. Returns the game marked as saved. */
+export function recordDaily(g: Game): Game {
+  if (!g.daily || g.saved || g.state === "play" || !g.result) return g;
+  const s = { ...getStats(g.kind) };
+  s.dist = [...s.dist];
+  s.played++;
+  if (g.state === "win") {
+    s.won++;
+    s.streak = s.last === yesterdayKey() ? s.streak + 1 : 1;
+    s.best = Math.max(s.best, s.streak);
+    s.dist[g.result.bucket]++;
+  } else {
+    s.streak = 0;
+    s.dist[4]++;
+  }
+  s.last = dayKey();
+  const saved = { ...g, saved: true };
+  set("stats:" + g.kind, s);
+  set("day:" + g.kind, { day: dayKey(), game: saved });
+  set("cur:" + g.kind, null);
+  return saved;
+}
+
+export const seenHelp = () => get("seenHelp", false);
+export const markHelpSeen = () => set("seenHelp", true);

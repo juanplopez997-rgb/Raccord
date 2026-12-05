@@ -1,0 +1,133 @@
+"use client";
+import { useEffect, useState } from "react";
+import { newDirector, newRope, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
+import { loadDaily, markHelpSeen, recordDaily, saveProgress, seenHelp } from "@/lib/storage";
+import Director from "./Director";
+import { GAMES, Help, Home, Stats } from "./Pages";
+import Rope from "./Rope";
+import { Icon, Seg } from "./ui";
+
+type View = "home" | GameId | "stats" | "help";
+type Mode = "d" | "f";
+type Slots = { rope: { d?: RopeGame; f?: RopeGame }; director: { d?: DirectorGame; f?: DirectorGame } };
+
+const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
+  id === "rope" ? newRope(daily) : newDirector(daily, avoid?.kind === "director" ? avoid.index : undefined);
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [view, setView] = useState<View>("home");
+  const [mode, setMode] = useState<Record<GameId, Mode>>({ rope: "d", director: "d" });
+  const [slots, setSlots] = useState<Slots>({ rope: {}, director: {} });
+  const [statsFor, setStatsFor] = useState<GameId>("rope");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!seenHelp()) {
+      markHelpSeen();
+      setView("help");
+    }
+    setReady(true);
+  }, []);
+
+  const go = (v: View) => {
+    setView(v);
+    setNote("");
+    window.scrollTo(0, 0);
+  };
+
+  const open = (id: GameId, m: "d" | "f" | "n") => {
+    try {
+      const slot = { ...slots[id] } as { d?: Game; f?: Game };
+      if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
+      if (m === "n" || (m === "f" && !slot.f)) slot.f = make(id, false, slot.f);
+      setSlots((prev) => ({ ...prev, [id]: slot }) as Slots);
+      setMode((prev) => ({ ...prev, [id]: m === "d" ? "d" : "f" }));
+      setError("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong loading this game.");
+    }
+    go(id);
+  };
+
+  const update = (g: Game) => {
+    let next = g;
+    if (g.daily) {
+      if (g.state === "play") saveProgress(g);
+      else next = recordDaily(g);
+    }
+    setSlots((prev) => ({ ...prev, [g.kind]: { ...prev[g.kind], [g.daily ? "d" : "f"]: next } }) as Slots);
+  };
+
+  const game: Game | undefined = view === "rope" || view === "director" ? slots[view][mode[view]] : undefined;
+
+  const share = async () => {
+    if (!game?.result) return;
+    const text = game.result.share;
+    try {
+      if (navigator.share && matchMedia("(hover: none)").matches) {
+        await navigator.share({ text });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      setNote("Copied");
+    } catch (e) {
+      if (!(e instanceof Error && e.name === "AbortError")) setNote("Copy the text");
+    }
+  };
+
+  if (!ready) return <main />;
+
+  const title =
+    view === "home" ? <span className="wm"><i />Raccord</span>
+    : view === "stats" ? "Stats"
+    : view === "help" ? "How to play"
+    : GAMES[view].name;
+
+  return (
+    <>
+      <main>
+        <div className="top">
+          <div className="bar">
+            <button className="ib" onClick={() => go("help")} aria-label="How to play">{Icon.help}</button>
+            <h1>{title}</h1>
+            <button className={`ib${game && game.state !== "play" ? "" : " off"}`} onClick={share} aria-label="Share result">{Icon.share}</button>
+          </div>
+          {(view === "rope" || view === "director") && (
+            <Seg<Mode>
+              items={[["d", "Daily"], ["f", "Free play"]]}
+              on={mode[view]}
+              onPick={(m) => open(view, m)}
+            />
+          )}
+        </div>
+
+        {error && <p className="note">{error}</p>}
+        {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
+        {view === "help" && <Help onStart={() => go("home")} />}
+        {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
+        {game?.kind === "rope" && (
+          <Rope g={game} onChange={update} note={note} onShare={share} onAgain={() => open("rope", "n")} />
+        )}
+        {game?.kind === "director" && (
+          <Director g={game} onChange={update} note={note} onShare={share} onAgain={() => open("director", "n")} />
+        )}
+      </main>
+      <nav>
+        <div>
+          {([["home", Icon.home, "Home"], ["rope", Icon.rope, "Rope"], ["director", Icon.director, "Director"], ["stats", Icon.stats, "Stats"]] as const).map(([v, icon, label]) => (
+            <button
+              key={v}
+              className={view === v ? "on" : ""}
+              aria-label={label}
+              onClick={() => (v === "rope" || v === "director" ? open(v, mode[v]) : v === "stats" ? go("stats") : go(v))}
+            >
+              {icon}
+            </button>
+          ))}
+        </div>
+      </nav>
+    </>
+  );
+}

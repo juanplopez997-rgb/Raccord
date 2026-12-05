@@ -1,0 +1,229 @@
+import { filmographies, movieById, moviesByActor, personName, ropePool } from "./catalog";
+
+/* ---------- dates and seeds ---------- */
+const pad = (n: number) => String(n).padStart(2, "0");
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const yesterdayKey = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return dayKey(d);
+};
+const EPOCH = Date.UTC(2026, 11, 1);
+export const dayNumber = () => {
+  const d = new Date();
+  return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1;
+};
+const daySeed = () => {
+  const d = new Date();
+  return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate();
+};
+function rng(seed: number) {
+  let s = seed | 0;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const seedFor = (daily: boolean, salt: number) => (daily ? daySeed() : (Math.random() * 1e9) | 0) + salt;
+
+export const starsText = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
+export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const initials = (name: string) => name.split(/[\s-]+/).map((w) => w[0]).join(".") + ".";
+
+export type Result = { stars: number; points: number; bucket: number; summary: string; share: string };
+type Base = { daily: boolean; num: number; lives: number; state: "play" | "win" | "lose"; msg: string; saved?: boolean; result?: Result };
+
+/* ---------- Rope ---------- */
+export type Step = { from: number; movie: number; to: number };
+export type RopeGame = Base & {
+  kind: "rope";
+  start: number;
+  target: number;
+  cur: number;
+  chain: Step[];
+  movie: number | null;
+  wrong: number;
+  hints: number;
+  hint: { at: number; movie: number; actor?: number } | null;
+  best: number;
+  path: Step[];
+};
+
+export function shortestPath(a: number, b: number, exclude: Set<number> = new Set()): Step[] | null {
+  const prev = new Map<number, Step | null>([[a, null]]);
+  const queue = [a];
+  while (queue.length) {
+    const x = queue.shift()!;
+    if (x === b) break;
+    for (const mid of moviesByActor.get(x) ?? [])
+      if (!exclude.has(mid))
+      for (const y of movieById.get(mid)!.cast)
+        if (!prev.has(y) && moviesByActor.has(y)) {
+          prev.set(y, { from: x, movie: mid, to: y });
+          queue.push(y);
+        }
+  }
+  if (!prev.has(b)) return null;
+  const path: Step[] = [];
+  for (let s = prev.get(b); s; s = prev.get(s.from)) path.unshift(s);
+  return path;
+}
+
+export function newRope(daily: boolean): RopeGame {
+  const r = rng(seedFor(daily, 0));
+  for (let i = 0; i < 4000; i++) {
+    const a = ropePool[(r() * ropePool.length) | 0];
+    const b = ropePool[(r() * ropePool.length) | 0];
+    if (a === b) continue;
+    const path = shortestPath(a, b);
+    if (path && path.length >= 2 && path.length <= 3)
+      return {
+        kind: "rope", daily, num: dayNumber(), lives: 3, state: "play", msg: "",
+        start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
+        best: path.length, path,
+      };
+  }
+  throw new Error("Could not build a Rope puzzle from this catalog.");
+}
+
+function finishRope(g: RopeGame, win: boolean): RopeGame {
+  const n = g.chain.length;
+  const tag = g.daily ? ` No. ${g.num}` : " · free play";
+  const squares = g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong);
+  if (!win) return { ...g, state: "lose", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Rope${tag}\n✕ ${squares}` } };
+  const stars = n === g.best && !g.hints ? 3 : n <= g.best + 1 ? 2 : 1;
+  const points = Math.max(50, 1000 - 150 * (n - g.best) - 100 * g.wrong - 120 * g.hints);
+  return {
+    ...g, state: "win",
+    result: {
+      stars, points, bucket: Math.min(n - g.best, 3),
+      summary: `${plural(n, "film", "films")} (best ${g.best})`,
+      share: `Raccord · Rope${tag}\n${starsText(stars)}  ${points} pts\n${squares}`,
+    },
+  };
+}
+
+export function ropePickMovie(g: RopeGame, movieId: number): RopeGame {
+  if (g.state !== "play") return g;
+  const m = movieById.get(movieId);
+  if (!m) return g;
+  if (g.chain.some((s) => s.movie === movieId)) return { ...g, msg: "That film is already in your path." };
+  if (!m.cast.includes(g.cur)) {
+    const next = { ...g, lives: g.lives - 1, wrong: g.wrong + 1, msg: `${personName(g.cur)} isn’t in our cast list for ${m.title}.` };
+    return next.lives < 1 ? finishRope(next, false) : next;
+  }
+  if (m.cast.includes(g.target))
+    return finishRope({ ...g, msg: "", chain: [...g.chain, { from: g.cur, movie: movieId, to: g.target }], cur: g.target }, true);
+  return { ...g, msg: "", movie: movieId };
+}
+
+export function ropePickActor(g: RopeGame, actorId: number): RopeGame {
+  if (g.state !== "play" || g.movie === null) return g;
+  return { ...g, chain: [...g.chain, { from: g.cur, movie: g.movie, to: actorId }], cur: actorId, movie: null, msg: "" };
+}
+
+export function ropeUndo(g: RopeGame): RopeGame {
+  if (g.state !== "play") return g;
+  if (g.movie !== null) return { ...g, movie: null, msg: "" };
+  if (!g.chain.length) return g;
+  const chain = g.chain.slice(0, -1);
+  return { ...g, chain, cur: chain.length ? chain[chain.length - 1].to : g.start, msg: "" };
+}
+
+/** The actor in a film with the shortest remaining path to the target (the target itself if present). */
+function bestActorIn(g: RopeGame, movieId: number): number | null {
+  const used = new Set([...g.chain.map((s) => s.movie), movieId]);
+  const seen = new Set([g.start, ...g.chain.map((s) => s.to)]);
+  let best: number | null = null;
+  let len = Infinity;
+  for (const a of movieById.get(movieId)?.cast ?? []) {
+    if (seen.has(a) || !moviesByActor.has(a)) continue;
+    const p = shortestPath(a, g.target, used);
+    if (p && p.length < len) {
+      len = p.length;
+      best = a;
+    }
+  }
+  return best;
+}
+
+/** Two levels: first which film to use from here, then which actor to jump to inside it. */
+export function ropeHint(g: RopeGame): RopeGame {
+  if (g.state !== "play" || g.hints >= 2) return g;
+  const here = g.hint && g.hint.at === g.cur ? g.hint : null;
+  // Choosing from a cast: point at the right actor.
+  if (g.movie !== null) {
+    if (here?.movie === g.movie && here.actor !== undefined) return g;
+    const a = bestActorIn(g, g.movie);
+    if (a === null) return { ...g, msg: "Nobody in this film leads to the target. Change film." };
+    return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: g.movie, actor: a } };
+  }
+  if (here?.actor !== undefined) return g; // both levels already shown for this step
+  if (here) {
+    const a = bestActorIn(g, here.movie);
+    if (a !== null) return { ...g, msg: "", hints: g.hints + 1, hint: { ...here, actor: a } };
+  }
+  const p = shortestPath(g.cur, g.target, new Set(g.chain.map((s) => s.movie)));
+  if (!p) return { ...g, msg: "No path from here without reusing a film. Undo a step." };
+  return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: p[0].movie } };
+}
+
+/** Daily only: end the game as a loss and show the way through. */
+export const ropeGiveUp = (g: RopeGame): RopeGame => (g.state === "play" ? finishRope({ ...g, msg: "" }, false) : g);
+
+/* ---------- Director ---------- */
+export type DirectorGame = Base & {
+  kind: "director";
+  index: number;
+  shown: number;
+  wrong: number;
+  hints: number;
+  initials: boolean;
+  guessed: number[];
+};
+
+export function newDirector(daily: boolean, avoid?: number): DirectorGame {
+  if (!filmographies.length) throw new Error("No director in this catalog has 5 films.");
+  let index = (rng(seedFor(daily, 7))() * filmographies.length) | 0;
+  if (!daily && avoid === index) index = (index + 1) % filmographies.length;
+  return { kind: "director", daily, num: dayNumber(), lives: 3, state: "play", msg: "", index, shown: 3, wrong: 0, hints: 0, initials: false, guessed: [] };
+}
+
+function finishDirector(g: DirectorGame, win: boolean): DirectorGame {
+  const clues = g.wrong + g.hints;
+  const tag = g.daily ? ` No. ${g.num}` : " · free play";
+  const squares = "🟥".repeat(g.wrong) + "💡".repeat(g.hints);
+  if (!win) return { ...g, state: "lose", msg: "", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Director${tag}\n✕ ${squares}` } };
+  const stars = clues === 0 ? 3 : clues <= 2 ? 2 : 1;
+  const points = Math.max(100, 1000 - 200 * clues);
+  return {
+    ...g, state: "win", msg: "",
+    result: {
+      stars, points, bucket: Math.min(clues, 3),
+      summary: clues ? plural(clues, "clue", "clues") : "No clues",
+      share: `Raccord · Director${tag}\n${starsText(stars)}  ${points} pts\n${squares}🟩`,
+    },
+  };
+}
+
+export function directorGuess(g: DirectorGame, personId: number): DirectorGame {
+  if (g.state !== "play") return g;
+  const name = personName(personId);
+  if (g.guessed.includes(personId)) return { ...g, msg: `You already tried ${name}.` };
+  if (personId === filmographies[g.index].director) return finishDirector(g, true);
+  const reveal = g.shown < 5;
+  const next = { ...g, guessed: [...g.guessed, personId], lives: g.lives - 1, wrong: g.wrong + 1, shown: reveal ? g.shown + 1 : g.shown, msg: `Not ${name}.` + (reveal ? " Another film revealed." : "") };
+  return next.lives < 1 ? finishDirector(next, false) : next;
+}
+
+export function directorHint(g: DirectorGame): DirectorGame {
+  if (g.state !== "play" || g.initials) return g;
+  return g.shown < 5 ? { ...g, shown: g.shown + 1, hints: g.hints + 1, msg: "" } : { ...g, initials: true, hints: g.hints + 1, msg: "" };
+}
+
+export const directorGiveUp = (g: DirectorGame): DirectorGame => (g.state === "play" ? finishDirector(g, false) : g);
+
+export type Game = RopeGame | DirectorGame;
+export type GameId = Game["kind"];

@@ -1,0 +1,419 @@
+"use client";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { movieById, moviesByActor, norm, personName, posterUrl, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
+import { plural, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { RopeSim } from "@/lib/rope-sim";
+import Result from "./Result";
+import { Avatar, Lives, Poster } from "./ui";
+
+type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void };
+type Peek = { movie: number; x: number; y: number; pinned: boolean };
+
+const idx = (i: number) => ({ "--i": i }) as CSSProperties;
+const CAST_PREVIEW = 16; // actors listed before "Show full cast"
+
+/* Geometry in SVG units (1 unit = 1px). Each rope's SVG reaches 12px past its box on the
+   tied side(s), so the rope touches the edge of the avatar photo. */
+const AY = 22; // height where ropes are tied: the avatars' vertical centre
+const SPAN = 156; // rope between two avatar centres: both ends are tied behind the photos
+
+/** The SVG layers every rope is drawn with: shadow, motion trail, base fibre, twist. */
+function Twine({ svgRef, width, init }: { svgRef: RefObject<SVGSVGElement | null>; width: number; init: string }) {
+  return (
+    <svg ref={svgRef} className="twine" viewBox={`0 0 ${width} 64`} width={width} height={64} aria-hidden="true">
+      <path className="t-shadow" d={init} transform="translate(0 2.2)" />
+      <path className="t-trail" d={init} opacity={0} />
+      <path className="t-base" d={init} />
+      <path className="t-twist" d={init} transform="translate(0 -0.55)" />
+    </svg>
+  );
+}
+
+type ThreadProps = {
+  i: number;
+  ghost?: boolean;
+  label: string;
+  active: boolean;
+  won: boolean;
+  peekRef: RefObject<HTMLDivElement | null>;
+  onEnter: (el: HTMLElement) => void;
+  onLeave: () => void;
+  onTap: (el: HTMLElement) => void;
+};
+
+/** A rope tied between two actors. The linking film hangs from it on hover or tap. */
+function Thread({ i, ghost, label, active, won, peekRef, onEnter, onLeave, onTap }: ThreadProps) {
+  const svg = useRef<SVGSVGElement>(null);
+  const sim = useRef<RopeSim | null>(null);
+  const lastPointer = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    if (!svg.current) return;
+    const s = new RopeSim({
+      svg: svg.current,
+      points: 14,
+      from: { x: 0, y: AY },
+      to: { x: SPAN, y: AY },
+      slack: ghost ? 1.03 : 1.01,
+      loadedSlack: 1.07,
+      wind: 14,
+      onHang: (mid, angle) => {
+        const el = peekRef.current;
+        if (!el) return;
+        el.style.setProperty("--mx", `${(mid.x - SPAN / 2).toFixed(2)}px`);
+        el.style.setProperty("--my", `${(mid.y - AY).toFixed(2)}px`);
+        el.style.setProperty("--rot", `${angle.toFixed(4)}rad`);
+      },
+    });
+    sim.current = s;
+    s.start();
+    return () => s.stop();
+  }, [peekRef, ghost]);
+
+  useEffect(() => sim.current?.setLoad(active), [active]);
+
+  useEffect(() => {
+    if (!won) return;
+    const t = setTimeout(() => sim.current?.kick(3), 300 + i * 90);
+    return () => clearTimeout(t);
+  }, [won, i]);
+
+  const brush = (e: React.MouseEvent) => {
+    const r = svg.current?.getBoundingClientRect();
+    if (!r) return;
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const prev = lastPointer.current;
+    lastPointer.current = { x, y };
+    if (prev) sim.current?.brush(x, y, x - prev.x, y - prev.y);
+  };
+
+  return (
+    <button
+      type="button"
+      className={`lk${active ? " on" : ""}${ghost ? " ghost" : ""}`}
+      style={idx(i)}
+      aria-label={label}
+      onMouseEnter={(e) => onEnter(e.currentTarget)}
+      onMouseMove={brush}
+      onMouseLeave={() => {
+        lastPointer.current = null;
+        sim.current?.release();
+        onLeave();
+      }}
+      onFocus={(e) => onEnter(e.currentTarget)}
+      onBlur={onLeave}
+      onClick={(e) => onTap(e.currentTarget)}
+    >
+      <Twine svgRef={svg} width={SPAN} init={`M0 ${AY} L${SPAN} ${AY}`} />
+    </button>
+  );
+}
+
+function Actor({ id, cls, i, tag }: { id: number; cls: string; i: number; tag?: string }) {
+  return (
+    <div className={`actor ${cls}`} style={idx(i)}>
+      <Avatar id={id} />
+      <span>{personName(id)}</span>
+      {tag && <small>{tag}</small>}
+    </div>
+  );
+}
+
+function Steps({ list }: { list: Step[] }) {
+  return (
+    <ol className="steps">
+      {list.map((s, i) => (
+        <li key={i}>
+          <b>{personName(s.from)}</b> in <em>{movieById.get(s.movie)!.title}</em> with <b>{personName(s.to)}</b>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
+  const [query, setQuery] = useState("");
+  const [peek, setPeek] = useState<Peek | null>(null);
+  const [castQuery, setCastQuery] = useState("");
+  const [fullCast, setFullCast] = useState(false);
+  const [quitting, setQuitting] = useState(false);
+  const stage = useRef<HTMLDivElement>(null);
+  const chain = useRef<HTMLDivElement>(null);
+  const peekRef = useRef<HTMLDivElement>(null);
+  const play = g.state === "play";
+  const won = g.state === "win";
+  const n = g.chain.length;
+
+  // Follow the newest link and take down any hanging poster when the path changes.
+  useEffect(() => {
+    setPeek(null);
+    setCastQuery("");
+    setFullCast(false);
+    setQuitting(false);
+    const el = chain.current;
+    if (el) el.scrollTo({ left: el.scrollWidth, behavior: "smooth" });
+  }, [n, g.movie]);
+
+  // A tapped (pinned) poster comes down when tapping anywhere else.
+  useEffect(() => {
+    if (!peek?.pinned) return;
+    const close = (e: PointerEvent) => {
+      if (!(e.target as Element).closest(".lk")) setPeek(null);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [peek?.pinned]);
+
+  const show = (el: HTMLElement, movie: number, pinned: boolean) => {
+    const s = stage.current?.getBoundingClientRect();
+    if (!s) return;
+    const r = el.getBoundingClientRect();
+    const x = Math.min(Math.max(r.left + r.width / 2 - s.left, 48), s.width - 48);
+    setPeek((p) => (pinned && p?.pinned && p.movie === movie ? null : { movie, x, y: r.top - s.top + AY, pinned }));
+  };
+  const hide = () => setPeek((p) => (p?.pinned ? p : null));
+
+  // Local matches show instantly; TMDB's answer replaces them when it arrives (~200ms).
+  const [live, setLive] = useState<{ q: string; results: Movie[] } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    const q = query.trim();
+    setErr("");
+    if (q.length < 2) return setLive(null);
+    const ctl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
+        if (!r.ok) throw new Error(String(r.status));
+        const j = (await r.json()) as { results: Omit<Movie, "cast" | "directors">[] };
+        setLive({ q, results: j.results.map((m) => ({ ...m, cast: [], directors: [] })) });
+      } catch {
+        if (!ctl.signal.aborted) setLive(null); // TMDB unreachable: keep the local matches
+      }
+    }, 220);
+    return () => {
+      clearTimeout(t);
+      ctl.abort();
+    };
+  }, [query]);
+  const results = live && live.q === query.trim() ? live.results : searchMovies(query);
+
+  // Fetch the film's full cast before checking it, so any film works and supporting roles count.
+  const pick = async (m: Movie) => {
+    if (busy) return;
+    setBusy(true);
+    setQuery("");
+    try {
+      const r = await fetch(`/api/movie/${m.id}`);
+      if (!r.ok) throw new Error(String(r.status));
+      registerFilm((await r.json()) as LiveFilm);
+    } catch {
+      if (!movieById.has(m.id)) {
+        setBusy(false);
+        setErr("Couldn’t load that film’s cast. Check your connection and try again.");
+        return;
+      }
+    }
+    setBusy(false);
+    onChange(ropePickMovie(g, m.id));
+  };
+
+  const seen = new Set([g.start, ...g.chain.map((s) => s.to)]);
+  const cast = g.movie !== null ? movieById.get(g.movie)!.cast.filter((a) => !seen.has(a) && moviesByActor.has(a)) : [];
+  const cq = norm(castQuery);
+  const hintHere = g.hint && g.hint.at === g.cur && g.movie === null ? g.hint : null;
+  const hintActor = g.hint && g.hint.at === g.cur && g.hint.movie === g.movie ? g.hint.actor : undefined;
+  const listed = cq ? cast.filter((a) => norm(personName(a)).includes(cq)) : fullCast ? cast : cast.slice(0, CAST_PREVIEW);
+  // the hinted actor is always listed, first, even if billed far down
+  const shownCast = hintActor !== undefined && !cq ? [hintActor, ...listed.filter((a) => a !== hintActor)] : listed;
+  const hintSpent = g.movie === null ? hintHere?.actor !== undefined : hintActor !== undefined;
+  const hintButton = (
+    <button className="btn g sm" disabled={g.hints >= 2 || hintSpent} onClick={() => onChange(ropeHint(g))}>
+      Hint · {2 - g.hints}
+    </button>
+  );
+  const skip = g.daily ? (
+    <button className={`btn g sm push${quitting ? " warn" : ""}`} onClick={() => (quitting ? onChange(ropeGiveUp(g)) : setQuitting(true))}>
+      {quitting ? "Tap again to give up" : "Give up"}
+    </button>
+  ) : (
+    <button className="btn g sm push" onClick={onAgain}>Shuffle</button>
+  );
+  const peekMovie = peek ? movieById.get(peek.movie) : undefined;
+  const peekSrc = peekMovie ? posterUrl(peekMovie.poster, "w185") : null;
+  const last = n * 2;
+
+  return (
+    <>
+      <div className="sec stage" ref={stage}>
+        <div className="h">{g.daily ? `Daily No. ${g.num}` : "Free play"}<Lives n={g.lives} /></div>
+
+        <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
+          <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
+          {g.chain.map((s, k) => {
+            const m = movieById.get(s.movie)!;
+            return (
+              <Fragment key={k}>
+                <Thread
+                  i={k * 2 + 1}
+                  won={won}
+                  active={peek?.movie === s.movie}
+                  label={`Linked by ${m.title} (${m.year})`}
+                  peekRef={peekRef}
+                  onEnter={(el) => show(el, s.movie, false)}
+                  onLeave={hide}
+                  onTap={(el) => show(el, s.movie, true)}
+                />
+                <Actor
+                  id={s.to}
+                  i={k * 2 + 2}
+                  cls={s.to === g.target ? "hit" : k === n - 1 && g.movie === null && play ? "cur" : ""}
+                />
+              </Fragment>
+            );
+          })}
+          {play && g.movie !== null && (
+            <>
+              <Thread
+                key={`ghost-${g.movie}`}
+                ghost
+                i={last + 1}
+                won={false}
+                active={peek?.movie === g.movie}
+                label={`${movieById.get(g.movie)!.title}: pick who comes next`}
+                peekRef={peekRef}
+                onEnter={(el) => show(el, g.movie!, false)}
+                onLeave={hide}
+                onTap={(el) => show(el, g.movie!, true)}
+              />
+              <div className="actor ghost" style={idx(last + 2)}><span className="av">?</span><span>Who’s next?</span></div>
+            </>
+          )}
+          {!won && (
+            <>
+              <Actor id={g.target} i={99} cls="target" tag="Target" />
+            </>
+          )}
+        </div>
+
+        {peek && peekMovie && (
+          <div className="peek" ref={peekRef} key={peek.movie} style={{ left: peek.x, top: peek.y }} role="tooltip">
+            <div className="hang">
+              <i className="clip" />
+              <div className="pp">
+                <b>{peekMovie.title}</b>
+                {peekSrc && <img src={peekSrc} alt="" onError={(e) => e.currentTarget.remove()} />}
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="cap">
+          <span>{plural(n, "film", "films")}{n > 0 && play && " · touch a rope to see the film"}</span>
+          <span>best possible: {g.best}</span>
+        </div>
+      </div>
+
+      {play && g.movie === null && (
+        <div className="sec pt4">
+          <div className="who">
+            <Avatar id={g.cur} small />
+            <div><small>You’re on</small><b>{personName(g.cur)}</b></div>
+          </div>
+          <input
+            id="rope-q"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && results[0] && pick(results[0])}
+            placeholder="Name a film they were in"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            aria-label="Film title"
+          />
+          <div className="opts">
+            {busy && <p className="empty-msg">Loading the cast…</p>}
+            {!busy && query.trim().length >= 2 && !results.length && <p className="empty-msg">No films found</p>}
+            {results.map((m) => (
+              <button key={m.id} className="opt" disabled={busy} onClick={() => pick(m)}>
+                <span className="l"><Poster movie={m} className="thumb" />{m.title}</span>
+                <em>{m.year}</em>
+              </button>
+            ))}
+          </div>
+          <p className={`msg${g.wrong ? " shake" : ""}`} key={`${g.wrong}-${g.msg}`}>{err || g.msg}</p>
+          {hintHere && (
+            <p className="hint">
+              Hint: try <b>{movieById.get(hintHere.movie)!.title}</b> ({movieById.get(hintHere.movie)!.year})
+              {hintHere.actor !== undefined && <>, then jump to <b>{personName(hintHere.actor)}</b></>}
+            </p>
+          )}
+          <div className="tools">
+            {hintButton}
+            <button className="btn g sm" disabled={!n} onClick={() => onChange(ropeUndo(g))}>Undo</button>
+            {skip}
+          </div>
+        </div>
+      )}
+
+      {play && g.movie !== null && (
+        <div className="sec pt4">
+          <div className="h">Cast <b>{movieById.get(g.movie)!.title}</b></div>
+          {cast.length > CAST_PREVIEW && (
+            <input
+              id="cast-q"
+              className="cast-filter"
+              value={castQuery}
+              onChange={(e) => setCastQuery(e.target.value)}
+              placeholder={`Filter ${cast.length} actors`}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label="Filter the cast"
+            />
+          )}
+          <div className="cast">
+            {shownCast.map((a) => (
+              <button key={a} className={`opt${hintActor === a ? " hinted" : ""}`} onClick={() => onChange(ropePickActor(g, a))}>
+                <span className="l"><Avatar id={a} small />{personName(a)}</span>
+                {hintActor === a && <em>hint</em>}
+              </button>
+            ))}
+            {!cast.length && <p className="empty-msg">No new actors left in this film.</p>}
+            {cast.length > 0 && !shownCast.length && <p className="empty-msg">Nobody by that name in this cast.</p>}
+          </div>
+          {!castQuery && !fullCast && cast.length > CAST_PREVIEW && (
+            <button className="more" onClick={() => setFullCast(true)}>Show full cast ({cast.length})</button>
+          )}
+          <p className="msg">{g.msg}</p>
+          {hintActor !== undefined && <p className="hint">Hint: jump to <b>{personName(hintActor)}</b></p>}
+          <div className="tools">
+            {hintButton}
+            <button className="btn g sm" onClick={() => onChange(ropeUndo(g))}>Change film</button>
+            {skip}
+          </div>
+        </div>
+      )}
+
+      {!play && (
+        <>
+          <Result
+            game={g}
+            eyebrow={`${personName(g.start)} to ${personName(g.target)}`}
+            title={won ? "You made it" : g.lives > 0 ? "You gave up" : "Out of lives"}
+            lostLine="Here’s the way through."
+            note={note}
+            onShare={onShare}
+            onAgain={onAgain}
+          />
+          {(g.state === "lose" || n > g.best) && (
+            <div className="sec pt0">
+              <div className="h">Shortest path</div>
+              <Steps list={g.path} />
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+}
