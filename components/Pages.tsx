@@ -1,8 +1,8 @@
 "use client";
-import { SOURCE } from "@/lib/catalog";
+import { SOURCE, movieById } from "@/lib/catalog";
 import { dayNumber, plural, type GameId } from "@/lib/game";
 import { currentStreak, getStats, todaysResult } from "@/lib/storage";
-import { Countdown, Seg, Stars } from "./ui";
+import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
 export const GAMES: Record<GameId, { name: string; tagline: string; cover: string; dist: string[] }> = {
   rope: { name: "Rope", tagline: "actor to actor", cover: "/covers/rope.jpg", dist: ["Optimal", "+1", "+2", "+3", "✕"] },
@@ -113,6 +113,49 @@ export function Help({ onStart }: { onStart: () => void }) {
       <div className="sec pt0">
         <div className="h">Credits</div>
         <p className="credit">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      </div>
+    </div>
+  );
+}
+
+function Film({ id, className = "" }: { id: number; className?: string }) {
+  const m = movieById.get(id);
+  return m ? <Poster movie={m} className={className} /> : <div className={`pst ${className}`} />;
+}
+
+export function Intro({ onStart, onRules }: { onStart: () => void; onRules: () => void }) {
+  return (
+    <div className="intro">
+      <div className="in-top">
+        <h1 className="lock big"><span className="mark" aria-hidden><i /><i /><i /></span>Raccord</h1>
+        <p>Daily games for film people.</p>
+      </div>
+      <div className="teas">
+        <div className="tea t1">
+          <div className="pic rope-pic">
+            <Avatar id={31} />
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden>
+              <path d="M0 18 Q100 62 200 18" className="tw" />
+              <path d="M0 18 Q100 62 200 18" className="tw2" />
+            </svg>
+            <Film id={568} className="hang" />
+            <Avatar id={4724} />
+          </div>
+          <div className="cap2"><b>Rope</b><span>Link two actors through the films they share.</span></div>
+        </div>
+        <div className="tea t2">
+          <div className="pic dir-pic">
+            <Film id={77} className="f1" />
+            <Film id={1124} className="f2" />
+            <Film id={27205} className="f3" />
+            <span className="q">?</span>
+          </div>
+          <div className="cap2"><b>Director</b><span>Name who made them. Fewer clues, more stars.</span></div>
+        </div>
+      </div>
+      <div className="in-cta">
+        <button className="go" onClick={onStart}>Play today’s challenges</button>
+        <button className="rules" onClick={onRules}>How scoring works</button>
       </div>
     </div>
   );

@@ -3,11 +3,11 @@ import { useEffect, useState } from "react";
 import { newDirector, newRope, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { loadDaily, markHelpSeen, recordDaily, saveProgress, seenHelp } from "@/lib/storage";
 import Director from "./Director";
-import { GAMES, Help, Home, Stats } from "./Pages";
+import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Rope from "./Rope";
 import { Icon, Seg } from "./ui";
 
-type View = "home" | GameId | "stats" | "help";
+type View = "home" | GameId | "stats" | "help" | "intro";
 type Mode = "d" | "f";
 type Slots = { rope: { d?: RopeGame; f?: RopeGame }; director: { d?: DirectorGame; f?: DirectorGame } };
 
@@ -24,9 +24,10 @@ export default function App() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!seenHelp()) {
+    if (!seenHelp() || location.hash === "#intro") {
       markHelpSeen();
-      setView("help");
+      setView("intro");
+      if (location.hash) history.replaceState(null, "", location.pathname);
     }
     setReady(true);
   }, []);
@@ -78,6 +79,7 @@ export default function App() {
   };
 
   if (!ready) return <main />;
+  if (view === "intro") return <Intro onStart={() => go("home")} onRules={() => go("help")} />;
 
   const title =
     view === "home" ? null
