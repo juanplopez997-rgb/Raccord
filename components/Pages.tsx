@@ -2,6 +2,7 @@
 import { SOURCE, movieById } from "@/lib/catalog";
 import { dayNumber, type GameId } from "@/lib/game";
 import { LangToggle, useT } from "@/lib/i18n";
+import { feedbackHref } from "@/lib/site";
 import { currentStreak, getStats, todaysResult } from "@/lib/storage";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
@@ -44,6 +45,7 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
         <button onClick={() => stats("rope")}>{t.streak(streak)}</button>
         <span>{t.nextIn} <Countdown /></span>
       </div>
+      <p className="note fbl"><a href={feedbackHref(t.feedbackSubject)}>{t.feedbackCta}</a></p>
       {SOURCE === "sample" && (
         <p className="note">Running on the sample catalog. Add a TMDB key and run <code>npm run data</code> to load real films, faces and posters.</p>
       )}
@@ -115,6 +117,11 @@ export function Help({ onStart }: { onStart: () => void }) {
         <p>{t.helpDaily}</p>
       </div>
       <div className="sec"><button className="btn wide" onClick={onStart}>{t.startPlaying}</button></div>
+      <div className="sec">
+        <div className="h">{t.feedbackTitle}</div>
+        <p>{t.feedbackText}</p>
+        <a className="btn wide fb" href={feedbackHref(t.feedbackSubject)}>{t.feedbackCta}</a>
+      </div>
       <div className="sec pt0">
         <div className="h">{t.credits}</div>
         <p className="credit">{t.tmdb}</p>
