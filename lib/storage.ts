@@ -61,5 +61,9 @@ export function recordDaily(g: Game): Game {
   return saved;
 }
 
+/** Custom ropes are kept per link, finished or not, so a link can't be replayed for a better score. */
+export const loadCustom = (key: string) => get<Game | null>("custom:" + key, null);
+export const saveCustom = (g: Game) => g.kind === "rope" && g.custom && set("custom:" + g.custom, g);
+
 export const seenHelp = () => get("seenHelp", false);
 export const markHelpSeen = () => set("seenHelp", true);

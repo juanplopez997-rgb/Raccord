@@ -172,6 +172,9 @@ function merge(d: LiveFilm) {
   }
 }
 
+/** Adds a film's full cast for this visit only (used to find paths for custom ropes). */
+export const addFilm = (d: LiveFilm) => merge(d);
+
 /** Adds a film fetched from TMDB (or completes the cast of one already in the catalog). */
 export function registerFilm(d: LiveFilm) {
   merge(d);
@@ -190,4 +193,31 @@ if (typeof window !== "undefined") {
   } catch {
     liveFilms = [];
   }
+}
+
+/* ---------- custom ropes: any actor ---------- */
+/** Adds an actor fetched from TMDB and ties them to the catalog films they acted in,
+    so the shortest path can go through them even if the catalog's cast list was cut short. */
+export function registerPerson(p: Person, films: number[]) {
+  if (!people.has(p.id)) people.set(p.id, p);
+  for (const id of films) {
+    const m = movieById.get(id);
+    if (!m) continue;
+    if (!m.cast.includes(p.id)) m.cast.push(p.id);
+    const list = moviesByActor.get(p.id);
+    if (!list) moviesByActor.set(p.id, [id]);
+    else if (!list.includes(id)) list.push(id);
+  }
+}
+
+let actorIndex: { p: Person; k: string; score: number }[] | null = null;
+/** Catalog actors by name, best known first. TMDB's answer is merged in by the caller. */
+export function searchActors(q: string, limit = 6): Person[] {
+  const n = norm(q);
+  if (n.length < 2) return [];
+  actorIndex ??= [...moviesByActor.entries()].flatMap(([id, ms]) => {
+    const p = people.get(id);
+    return p ? [{ p, k: norm(p.name), score: ms.reduce((s, m) => s + (movieById.get(m)?.pop ?? 0), 0) }] : [];
+  });
+  return actorIndex.filter((x) => x.k.includes(n)).sort((a, b) => b.score - a.score).slice(0, limit).map((x) => x.p);
 }

@@ -1,17 +1,19 @@
 "use client";
 import { useEffect, useState } from "react";
-import { newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
+import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_HOST } from "@/lib/site";
-import { loadDaily, markHelpSeen, recordDaily, saveProgress, seenHelp } from "@/lib/storage";
+import { ensurePerson, parseRopeKey, ropeKey } from "@/lib/custom";
+import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
+import Create from "./Create";
 import Director from "./Director";
 import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Rope from "./Rope";
 import { Icon, Seg } from "./ui";
 
 type View = "home" | GameId | "stats" | "help" | "intro";
-type Mode = "d" | "f";
-type Slots = { rope: { d?: RopeGame; f?: RopeGame }; director: { d?: DirectorGame; f?: DirectorGame } };
+type Mode = "d" | "f" | "c";
+type Slots = { rope: { d?: RopeGame; f?: RopeGame; c?: RopeGame }; director: { d?: DirectorGame; f?: DirectorGame } };
 
 const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
   id === "rope" ? newRope(daily) : newDirector(daily, avoid?.kind === "director" ? avoid.index : undefined);
@@ -33,8 +35,37 @@ function App() {
   const [statsFor, setStatsFor] = useState<GameId>("rope");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+  const [loadingRope, setLoadingRope] = useState(false);
+
+  /** Opens a custom rope (from a link or the creator), resuming it if this browser already played it. */
+  const playCustom = async (a: number, b: number) => {
+    setView("rope");
+    setMode((prev) => ({ ...prev, rope: "c" }));
+    setLoadingRope(true);
+    setError("");
+    await Promise.all([ensurePerson(a), ensurePerson(b)]);
+    const saved = loadCustom(ropeKey(a, b));
+    const g = saved?.kind === "rope" ? saved : newCustomRope(a, b);
+    setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
+    setLoadingRope(false);
+    history.replaceState(null, "", `/?r=${ropeKey(a, b)}`);
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.has("r")) {
+      const key = parseRopeKey(params.get("r"));
+      if (key) playCustom(...key);
+      else {
+        setView("rope");
+        setMode((prev) => ({ ...prev, rope: "c" }));
+        setError(t.badRope);
+        history.replaceState(null, "", location.pathname);
+      }
+      setReady(true);
+      return;
+    }
     if (!seenHelp() || location.hash === "#intro") {
       markHelpSeen();
       setView("intro");
@@ -49,7 +80,13 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const open = (id: GameId, m: "d" | "f" | "n") => {
+  const open = (id: GameId, m: Mode | "n") => {
+    if (m === "c") {
+      setMode((prev) => ({ ...prev, [id]: "c" }));
+      setError("");
+      return go(id);
+    }
+    if (location.search) history.replaceState(null, "", location.pathname);
     try {
       const slot = { ...slots[id] } as { d?: Game; f?: Game };
       if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
@@ -64,6 +101,10 @@ function App() {
   };
 
   const update = (g: Game) => {
+    if (g.kind === "rope" && g.custom) {
+      saveCustom(g);
+      return setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
+    }
     let next = g;
     if (g.daily) {
       if (g.state === "play") saveProgress(g);
@@ -72,7 +113,15 @@ function App() {
     setSlots((prev) => ({ ...prev, [g.kind]: { ...prev[g.kind], [g.daily ? "d" : "f"]: next } }) as Slots);
   };
 
-  const game: Game | undefined = view === "rope" || view === "director" ? slots[view][mode[view]] : undefined;
+  const game: Game | undefined = view === "rope" || view === "director" ? (slots[view] as Record<Mode, Game | undefined>)[mode[view]] : undefined;
+
+  /** Leaves the current custom rope and goes back to the creator. */
+  const newCustom = () => {
+    setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: undefined } }));
+    history.replaceState(null, "", location.pathname);
+    setNote("");
+    window.scrollTo(0, 0);
+  };
 
   const share = async () => {
     if (!game?.result) return;
@@ -113,7 +162,7 @@ function App() {
           </div>
           {(view === "rope" || view === "director") && (
             <Seg<Mode>
-              items={[["d", t.daily], ["f", t.freePlay]]}
+              items={view === "rope" ? [["d", t.daily], ["f", t.freePlay], ["c", t.custom]] : [["d", t.daily], ["f", t.freePlay]]}
               on={mode[view]}
               onPick={(m) => open(view, m)}
             />
@@ -124,8 +173,16 @@ function App() {
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
-        {game?.kind === "rope" && (
-          <Rope g={game} onChange={update} note={note} onShare={share} onAgain={() => open("rope", "n")} />
+        {view === "rope" && mode.rope === "c" && loadingRope && <p className="note">{t.loadingRope}</p>}
+        {view === "rope" && mode.rope === "c" && !game && !loadingRope && <Create onPlay={playCustom} />}
+        {game?.kind === "rope" && !loadingRope && (
+          <Rope
+            g={game}
+            onChange={update}
+            note={note}
+            onShare={share}
+            onAgain={game.custom ? newCustom : () => open("rope", "n")}
+          />
         )}
         {game?.kind === "director" && (
           <Director g={game} onChange={update} note={note} onShare={share} onAgain={() => open("director", "n")} />

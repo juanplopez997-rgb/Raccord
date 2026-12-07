@@ -237,7 +237,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
       {t.hint} · {2 - g.hints}
     </button>
   );
-  const skip = g.daily ? (
+  const skip = g.daily || g.custom ? (
     <button className={`btn g sm push${quitting ? " warn" : ""}`} onClick={() => (quitting ? onChange(ropeGiveUp(g)) : setQuitting(true))}>
       {quitting ? t.tapGiveUp : t.giveUp}
     </button>
@@ -251,7 +251,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : t.freePlay}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? t.customRope : t.freePlay}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
@@ -315,7 +315,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
 
         <div className="cap">
           <span>{t.films(n)}{n > 0 && play && t.touchRope}</span>
-          <span>{t.bestPossible(g.best)}</span>
+          <span>{g.best ? t.bestPossible(g.best) : t.bestUnknown}</span>
         </div>
       </div>
 
@@ -409,8 +409,9 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
             note={note}
             onShare={onShare}
             onAgain={onAgain}
+            againLabel={g.custom ? t.makeAnother : undefined}
           />
-          {(g.state === "lose" || n > g.best) && (
+          {g.path.length > 0 && (g.state === "lose" || n > g.best) && (
             <div className="sec pt0">
               <div className="h">{t.shortestPath}</div>
               <Steps list={g.path} />

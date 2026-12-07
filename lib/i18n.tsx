@@ -111,6 +111,27 @@ const en = {
   weirdLabel: "Weirdness",
   weirdTier: (w: number): string => (w < 20 ? "Mainstream" : w < 35 ? "Cult" : w < 50 ? "Deep cut" : "Cinematheque"),
   weirdHelp: "How obscure the films and actors you picked were.",
+  // custom ropes
+  custom: "Create",
+  customRope: "Custom rope",
+  createTitle: "Make your own rope",
+  createHelp: "Pick any two actors and send the link. Everyone plays the same rope, once, and compares how many films they needed.",
+  fromActor: "From",
+  toActor: "To",
+  searchActor: "Search an actor",
+  noActors: "No actors found",
+  change: "Change",
+  swap: "Swap",
+  checkingPath: "Looking for the shortest path…",
+  shortestIs: (n: number) => `Shortest path: ${n_(n, "film", "films")}`,
+  noPathYet: "We couldn’t find a path in our catalog, but it can still be played with any film.",
+  copyLink: "Copy link",
+  linkCopied: "Link copied",
+  playIt: "Play it",
+  makeAnother: "Make another",
+  bestUnknown: "best possible: ?",
+  loadingRope: "Loading the rope…",
+  badRope: "That rope link doesn’t work. Make a new one.",
   // director
   initials: "Initials",
   whoDirected: "Who directed these films?",
@@ -125,7 +146,7 @@ const en = {
   // results
   summary: (g: Game) =>
     g.kind === "rope"
-      ? `${n_(g.chain.length, "film", "films")} (best ${g.best})`
+      ? `${n_(g.chain.length, "film", "films")}` + (g.best ? ` (best ${g.best})` : "")
       : g.wrong + g.hints ? n_(g.wrong + g.hints, "clue", "clues") : "No clues",
   msg: (m: Msg): string => {
     if (!m || typeof m === "string") return m || "";
@@ -238,6 +259,26 @@ const es: Dict = {
   weirdLabel: "Rareza",
   weirdTier: (w) => (w < 20 ? "Taquillero" : w < 35 ? "De culto" : w < 50 ? "Joyita escondida" : "Cinemateca"),
   weirdHelp: "Qué tan desconocidas eran las películas y los actores que elegiste.",
+  custom: "Armar",
+  customRope: "Soga personalizada",
+  createTitle: "Armá tu propia soga",
+  createHelp: "Elegí dos actores cualquiera y mandá el link. Todos juegan la misma soga, una sola vez, y comparan cuántas películas necesitaron.",
+  fromActor: "Desde",
+  toActor: "Hasta",
+  searchActor: "Buscá un actor o actriz",
+  noActors: "No se encontraron actores",
+  change: "Cambiar",
+  swap: "Invertir",
+  checkingPath: "Buscando el camino más corto…",
+  shortestIs: (n) => `Camino más corto: ${n_(n, "película", "películas")}`,
+  noPathYet: "No encontramos un camino en nuestro catálogo, pero se puede jugar igual con cualquier película.",
+  copyLink: "Copiar link",
+  linkCopied: "Link copiado",
+  playIt: "Jugarla",
+  makeAnother: "Armar otra",
+  bestUnknown: "mínimo posible: ?",
+  loadingRope: "Cargando la soga…",
+  badRope: "Ese link de soga no funciona. Armá una nueva.",
   initials: "Iniciales",
   whoDirected: "¿Quién dirigió estas películas?",
   ofFive: (n) => `${n} de 5`,
@@ -250,7 +291,7 @@ const es: Dict = {
   outOfLivesDir: "Sin vidas. Mañana hay otro.",
   summary: (g) =>
     g.kind === "rope"
-      ? `${n_(g.chain.length, "película", "películas")} (mínimo ${g.best})`
+      ? `${n_(g.chain.length, "película", "películas")}` + (g.best ? ` (mínimo ${g.best})` : "")
       : g.wrong + g.hints ? n_(g.wrong + g.hints, "pista", "pistas") : "Sin pistas",
   msg: (m) => {
     if (!m || typeof m === "string") return m || "";

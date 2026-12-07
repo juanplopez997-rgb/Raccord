@@ -12,9 +12,10 @@ type Props = {
   note: string;
   onShare: () => void;
   onAgain: () => void;
+  againLabel?: string;
 };
 
-export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain }: Props) {
+export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain, againLabel }: Props) {
   const { lang, t } = useT();
   const r = game.result!;
   const win = game.state === "win";
@@ -28,7 +29,7 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
           <p>{t.summary(game)} · <b>{r.points} {t.pts}</b></p>
         </>
       ) : (
-        <p>{lostLine}</p>
+        <p>{game.kind === "rope" && !game.path.length ? "" : lostLine}</p>
       )}
       {r.weird !== undefined && (
         <div className="weird" title={t.weirdHelp}>
@@ -40,7 +41,7 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
       <div className="share">{shareText(game, lang, SITE_HOST)}</div>
       <div className="tools">
         <button className="btn" onClick={onShare}>{note || t.share}</button>
-        <button className="btn g" onClick={onAgain}>{t.playAgain}</button>
+        <button className="btn g" onClick={onAgain}>{againLabel ?? t.playAgain}</button>
       </div>
       {game.daily && <p className="nx">{t.nextChallenge} <Countdown /></p>}
     </div>

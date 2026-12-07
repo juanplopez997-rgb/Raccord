@@ -321,3 +321,12 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .go:active { transform: scale(.98); }
 .rules { padding: 10px; border: 0; background: none; color: var(--dim); font-size: 14px; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .intro * { animation: none !important; } }
+
+/* custom ropes */
+.create .lead { margin: 0 0 18px; color: var(--mu); font-size: 15px; }
+.create .pick { margin-bottom: 16px; }
+.create .pick > small { display: block; font-size: 12px; letter-spacing: .075em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+.create .pick .who { display: flex; align-items: center; gap: 10px; }
+.create .pick .who .push { margin-left: auto; }
+.create .cap1 { margin: 0 0 12px; color: var(--mu); font-size: 14px; }
+.create .link { width: 100%; font-size: 13px; color: var(--mu); margin-bottom: 12px; }

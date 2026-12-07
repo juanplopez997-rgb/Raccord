@@ -1,4 +1,4 @@
-import { dailyDirectors, directedAll, filmographies, movieById, moviesByActor, ropePool } from "./catalog";
+import { dailyDirectors, directedAll, filmographies, movieById, moviesByActor, personName, ropePool } from "./catalog";
 
 /* ---------- dates and seeds ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -71,8 +71,11 @@ export type RopeGame = Base & {
   wrong: number;
   hints: number;
   hint: { at: number; movie: number; actor?: number } | null;
+  /** 0 when no path was found in the catalog (custom ropes between little-known actors). */
   best: number;
   path: Step[];
+  /** Custom rope: "<from>-<to>", the part of the link after ?r= */
+  custom?: string;
 };
 
 export function shortestPath(a: number, b: number, exclude: Set<number> = new Set()): Step[] | null {
@@ -112,8 +115,20 @@ export function newRope(daily: boolean): RopeGame {
   throw new Error("Could not build a Rope puzzle from this catalog.");
 }
 
+/** A rope between two actors someone picked. Unlike free play it can't be shuffled, only finished or given up. */
+export function newCustomRope(a: number, b: number): RopeGame {
+  const path = shortestPath(a, b) ?? [];
+  return {
+    kind: "rope", daily: false, num: 0, lives: 3, state: "play", msg: "",
+    start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
+    best: path.length, path, custom: `${a}-${b}`,
+  };
+}
+
 function finishRope(g: RopeGame, win: boolean): RopeGame {
   const n = g.chain.length;
+  // No known path: whatever the player found is the best we know of.
+  if (win && (!g.best || n < g.best)) g = { ...g, best: n, path: g.chain };
   const tag = g.daily ? ` No. ${g.num}` : " · free play";
   const squares = g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong);
   const weird = weirdness(g);
@@ -196,7 +211,7 @@ export function ropeHint(g: RopeGame): RopeGame {
   return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: p[0].movie } };
 }
 
-/** Daily only: end the game as a loss and show the way through. */
+/** Daily and custom ropes: end the game as a loss and show the way through. */
 export const ropeGiveUp = (g: RopeGame): RopeGame => (g.state === "play" ? finishRope({ ...g, msg: "" }, false) : g);
 
 /* ---------- Director ---------- */
@@ -274,12 +289,17 @@ export type GameId = Game["kind"];
 export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const r = g.result;
   if (!r) return "";
-  const tag = g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`) : lang === "es" ? " · juego libre" : " · free play";
+  const tag =
+    g.kind === "rope" && g.custom ? ` · ${personName(g.start)} → ${personName(g.target)}`
+    : g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`)
+    : lang === "es" ? " · juego libre" : " · free play";
+  // A custom rope's result links to the same rope, so friends can play it and compare.
+  const link = g.kind === "rope" && g.custom ? `${url}/?r=${g.custom}` : url;
   const squares =
     g.kind === "rope"
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
       : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
   const line = g.state === "win" ? `${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
   const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}\n${url}`;
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}\n${link}`;
 }
