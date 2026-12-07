@@ -1,6 +1,6 @@
 // Custom ropes: two actors picked by a player, shared as a link (?r=<from>-<to>, TMDB person ids).
 // Nothing is stored on a server: the link is the puzzle.
-import { addFilm, people, registerPerson, type LiveFilm, type Person } from "./catalog";
+import { addFilm, loadExtra, people, registerPerson, type LiveFilm, type Person } from "./catalog";
 
 export const ropeKey = (a: number, b: number) => `${a}-${b}`;
 
@@ -45,6 +45,6 @@ export async function ensurePerson(id: number): Promise<Person | null> {
     });
     loaded.set(id, p);
   }
-  await p;
+  await Promise.all([p, loadExtra()]);
   return people.get(id) ?? null;
 }

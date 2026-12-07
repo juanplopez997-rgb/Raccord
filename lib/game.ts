@@ -1,4 +1,4 @@
-import { dailyDirectors, directedAll, filmographies, movieById, moviesByActor, personName, ropePool } from "./catalog";
+import { baseGraph, dailyDirectors, directedAll, filmographies, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
 
 /* ---------- dates and seeds ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -78,16 +78,18 @@ export type RopeGame = Base & {
   custom?: string;
 };
 
-export function shortestPath(a: number, b: number, exclude: Set<number> = new Set()): Step[] | null {
+/** Fewest films from actor a to actor b. Hints and custom ropes use everything known by now; new
+    puzzles use only the shipped catalog (baseGraph) so the best possible is the same for everyone. */
+export function shortestPath(a: number, b: number, exclude: Set<number> = new Set(), graph: Graph = liveGraph): Step[] | null {
   const prev = new Map<number, Step | null>([[a, null]]);
   const queue = [a];
   while (queue.length) {
     const x = queue.shift()!;
     if (x === b) break;
-    for (const mid of moviesByActor.get(x) ?? [])
+    for (const mid of graph.films.get(x) ?? [])
       if (!exclude.has(mid))
-      for (const y of movieById.get(mid)!.cast)
-        if (!prev.has(y) && moviesByActor.has(y)) {
+      for (const y of graph.cast.get(mid) ?? [])
+        if (!prev.has(y) && graph.films.has(y)) {
           prev.set(y, { from: x, movie: mid, to: y });
           queue.push(y);
         }
@@ -104,7 +106,7 @@ export function newRope(daily: boolean): RopeGame {
     const a = ropePool[(r() * ropePool.length) | 0];
     const b = ropePool[(r() * ropePool.length) | 0];
     if (a === b) continue;
-    const path = shortestPath(a, b);
+    const path = shortestPath(a, b, undefined, baseGraph);
     if (path && path.length >= 2 && path.length <= 3)
       return {
         kind: "rope", daily, num: dayNumber(), lives: 3, state: "play", msg: "",

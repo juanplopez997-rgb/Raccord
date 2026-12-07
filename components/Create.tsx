@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { people, searchActors, type Person } from "@/lib/catalog";
+import { loadExtra, people, searchActors, type Person } from "@/lib/catalog";
 import { ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
 import { shortestPath } from "@/lib/game";
 import { useT } from "@/lib/i18n";
@@ -97,6 +97,12 @@ export default function Create({ onPlay }: Props) {
   const [to, setTo] = useState<Person | null>(null);
   const [best, setBest] = useState<number | null | undefined>(undefined); // undefined: checking, null: no path
   const [copied, setCopied] = useState(false);
+  const [, setExtraReady] = useState(false);
+
+  // Argentine cinema (full casts) loads in the background, so its actors show up in the search too.
+  useEffect(() => {
+    loadExtra().then(() => setExtraReady(true));
+  }, []);
 
   useEffect(() => {
     setCopied(false);

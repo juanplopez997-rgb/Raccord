@@ -34,6 +34,18 @@ for (const m of movies)
     else moviesByActor.set(a, [m.id]);
   }
 
+/** The catalog as shipped, before any film fetched live or loaded later is merged in.
+    Puzzles are built on it, so everyone gets the same "best possible" for the same daily. */
+export const baseGraph = {
+  films: new Map([...moviesByActor].map(([a, ms]) => [a, [...ms]])),
+  cast: new Map(movies.map((m) => [m.id, [...m.cast]])),
+};
+export const liveGraph = {
+  films: moviesByActor,
+  cast: { get: (id: number) => movieById.get(id)?.cast } as Pick<Map<number, number[]>, "get">,
+};
+export type Graph = { films: Pick<Map<number, number[]>, "get" | "has">; cast: Pick<Map<number, number[]>, "get"> };
+
 /** Well-known actors used as puzzle endpoints: in 3+ films, ranked by the popularity of their films. */
 export const ropePool: number[] = [...moviesByActor.entries()]
   .filter(([, ms]) => ms.length >= 3)
@@ -193,6 +205,30 @@ if (typeof window !== "undefined") {
   } catch {
     liveFilms = [];
   }
+}
+
+/* ---------- Argentine cinema, loaded on demand ---------- */
+type ExtraFile = { films: [number, string, number, string | null, number, number[], number[]][]; people: [number, string, string | null][] };
+let extra: Promise<void> | null = null;
+/** Loads public/data/ar.json (Argentine films with full casts) into the rope graph, once. */
+export function loadExtra(): Promise<void> {
+  extra ??= fetch("/data/ar.json")
+    .then((r) => (r.ok ? (r.json() as Promise<ExtraFile>) : null))
+    .then((d) => {
+      if (!d) return;
+      for (const [id, name, photo] of d.people) if (!people.has(id)) people.set(id, { id, name, photo });
+      for (const [id, title, year, poster, pop, cast, directors] of d.films)
+        merge({
+          movie: { id, title, year, poster, pop },
+          cast: cast.flatMap((a) => people.get(a) ?? []),
+          directors: directors.flatMap((p) => people.get(p) ?? []),
+        });
+      actorIndex = null;
+    })
+    .catch(() => {
+      extra = null; // offline: try again next time
+    });
+  return extra;
 }
 
 /* ---------- custom ropes: any actor ---------- */
