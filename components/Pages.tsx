@@ -2,7 +2,8 @@
 import { SOURCE, movieById } from "@/lib/catalog";
 import { dayNumber, type GameId } from "@/lib/game";
 import { LangToggle, useT } from "@/lib/i18n";
-import { feedbackHref } from "@/lib/site";
+import { CONTACT_EMAIL, feedbackHref } from "@/lib/site";
+import { useState } from "react";
 import { currentStreak, getStats, todaysResult } from "@/lib/storage";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
@@ -45,7 +46,7 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
         <button onClick={() => stats("rope")}>{t.streak(streak)}</button>
         <span>{t.nextIn} <Countdown /></span>
       </div>
-      <p className="note fbl"><a href={feedbackHref(t.feedbackSubject)}>{t.feedbackCta}</a></p>
+      <p className="note fbl"><Feedback /></p>
       {SOURCE === "sample" && (
         <p className="note">Running on the sample catalog. Add a TMDB key and run <code>npm run data</code> to load real films, faces and posters.</p>
       )}
@@ -99,6 +100,31 @@ export function Stats({ id, onPick, onOpen }: { id: GameId; onPick: (id: GameId)
   );
 }
 
+/** Opens the mail app, and also copies the address: on desktop there's often no mail app to open. */
+function Feedback({ button }: { button?: boolean }) {
+  const { t } = useT();
+  const [copied, setCopied] = useState(false);
+  const done = () => { setCopied(true); setTimeout(() => setCopied(false), 2500); };
+  const legacy = () => {
+    const ta = document.createElement("textarea");
+    ta.value = CONTACT_EMAIL;
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { if (document.execCommand("copy")) done(); } catch {}
+    ta.remove();
+  };
+  const copy = () => {
+    if (navigator.clipboard) navigator.clipboard.writeText(CONTACT_EMAIL).then(done, legacy);
+    else legacy();
+  };
+  return (
+    <>
+      <a className={button ? "btn wide fb" : undefined} href={feedbackHref(t.feedbackSubject)} onClick={copy}>{t.feedbackCta}</a>
+      <span className="fbm">{copied ? <b>{t.feedbackCopied} ✓</b> : CONTACT_EMAIL}</span>
+    </>
+  );
+}
+
 export function Help({ onStart }: { onStart: () => void }) {
   const { t } = useT();
   return (
@@ -120,7 +146,7 @@ export function Help({ onStart }: { onStart: () => void }) {
       <div className="sec">
         <div className="h">{t.feedbackTitle}</div>
         <p>{t.feedbackText}</p>
-        <a className="btn wide fb" href={feedbackHref(t.feedbackSubject)}>{t.feedbackCta}</a>
+        <Feedback button />
       </div>
       <div className="sec pt0">
         <div className="h">{t.credits}</div>

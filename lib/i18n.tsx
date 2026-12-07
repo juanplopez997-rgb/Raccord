@@ -55,6 +55,7 @@ const en = {
   feedbackText: "Found a bug, a weird puzzle, or have an idea? Write to us.",
   feedbackCta: "Send feedback",
   feedbackSubject: "Raccord feedback",
+  feedbackCopied: "Address copied",
   credits: "Credits",
   tmdb: "This product uses the TMDB API but is not endorsed or certified by TMDB.",
   // intro
@@ -184,6 +185,7 @@ const es: Dict = {
   feedbackText: "¿Encontraste un error, un desafío raro o tenés una idea? Escribinos.",
   feedbackCta: "Mandar sugerencia",
   feedbackSubject: "Raccord: sugerencia",
+  feedbackCopied: "Mail copiado",
   credits: "Créditos",
   tmdb: "Este producto usa la API de TMDB pero no está avalado ni certificado por TMDB.",
   introRope: "Uní dos actores a través de las películas que compartieron.",
