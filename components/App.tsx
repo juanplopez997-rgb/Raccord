@@ -41,7 +41,7 @@ function App() {
   const [loadingRope, setLoadingRope] = useState(false);
 
   /** Opens a custom rope (from a link or the creator), resuming it if this browser already played it. */
-  const playCustom = async (a: number, b: number) => {
+  const playCustom = async (a: number, b: number, noHints = false) => {
     setView("rope");
     setMode((prev) => ({ ...prev, rope: "c" }));
     setLoadingRope(true);
@@ -54,11 +54,12 @@ function App() {
       history.replaceState(null, "", location.pathname);
       return;
     }
-    const saved = loadCustom(ropeKey(a, b));
-    const g = saved?.kind === "rope" ? saved : newCustomRope(a, b);
+    const key = ropeKey(a, b, noHints);
+    const saved = loadCustom(key);
+    const g = saved?.kind === "rope" ? saved : newCustomRope(a, b, noHints);
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
     setLoadingRope(false);
-    history.replaceState(null, "", `/?r=${ropeKey(a, b)}`);
+    history.replaceState(null, "", `/?r=${key}`);
     window.scrollTo(0, 0);
   };
 

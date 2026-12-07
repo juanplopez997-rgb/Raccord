@@ -89,7 +89,7 @@ function Face({ p }: { p: Person }) {
   return <Avatar id={p.id} small />;
 }
 
-type Props = { onPlay: (a: number, b: number) => void };
+type Props = { onPlay: (a: number, b: number, noHints: boolean) => void };
 
 export default function Create({ onPlay }: Props) {
   const { t } = useT();
@@ -97,6 +97,7 @@ export default function Create({ onPlay }: Props) {
   const [to, setTo] = useState<Person | null>(null);
   const [best, setBest] = useState<number | null | undefined>(undefined); // undefined: checking, null: no path
   const [copied, setCopied] = useState(false);
+  const [noHints, setNoHints] = useState(false);
   const [, setExtraReady] = useState(false);
 
   // Argentine cinema (full casts) loads in the background, so its actors show up in the search too.
@@ -118,7 +119,7 @@ export default function Create({ onPlay }: Props) {
   }, [from, to]);
 
   const ready = from && to && from.id !== to.id;
-  const link = ready ? ropeLink(location.origin, ropeKey(from.id, to.id)) : "";
+  const link = ready ? ropeLink(location.origin, ropeKey(from.id, to.id, noHints)) : "";
 
   const copy = async () => {
     try {
@@ -144,10 +145,14 @@ export default function Create({ onPlay }: Props) {
         <div className="sec pt4">
           <p className="cap1">{best === undefined ? t.checkingPath : best === null ? t.noPathYet : t.shortestIs(best)}</p>
           {best === 1 && <p className="cap1 warn">{t.tooEasy}</p>}
+          <label className="toggle">
+            <input type="checkbox" checked={noHints} onChange={(e) => { setNoHints(e.target.checked); setCopied(false); }} />
+            <span><b>{t.noHints}</b>{t.noHintsHelp}</span>
+          </label>
           <input className="link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t.copyLink} />
           <div className="tools">
             <button className="btn" onClick={copy}>{copied ? `${t.linkCopied} ✓` : t.copyLink}</button>
-            <button className="btn g" onClick={() => onPlay(from.id, to.id)}>{t.playIt}</button>
+            <button className="btn g" onClick={() => onPlay(from.id, to.id, noHints)}>{t.playIt}</button>
           </div>
         </div>
       )}

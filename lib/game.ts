@@ -74,8 +74,10 @@ export type RopeGame = Base & {
   /** 0 when no path was found in the catalog (custom ropes between little-known actors). */
   best: number;
   path: Step[];
-  /** Custom rope: "<from>-<to>", the part of the link after ?r= */
+  /** Custom rope: "<from>-<to>" (plus "-0" without hints), the part of the link after ?r= */
   custom?: string;
+  /** Competition rope: hints are off. */
+  noHints?: boolean;
 };
 
 /** Fewest films from actor a to actor b. Hints and custom ropes use everything known by now; new
@@ -118,12 +120,12 @@ export function newRope(daily: boolean): RopeGame {
 }
 
 /** A rope between two actors someone picked. Unlike free play it can't be shuffled, only finished or given up. */
-export function newCustomRope(a: number, b: number): RopeGame {
+export function newCustomRope(a: number, b: number, noHints = false): RopeGame {
   const path = shortestPath(a, b) ?? [];
   return {
     kind: "rope", daily: false, num: 0, lives: 3, state: "play", msg: "",
     start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-    best: path.length, path, custom: `${a}-${b}`,
+    best: path.length, path, custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints,
   };
 }
 
@@ -194,7 +196,7 @@ function bestActorIn(g: RopeGame, movieId: number): number | null {
 
 /** Two levels: first which film to use from here, then which actor to jump to inside it. */
 export function ropeHint(g: RopeGame): RopeGame {
-  if (g.state !== "play" || g.hints >= 2) return g;
+  if (g.state !== "play" || g.hints >= 2 || g.noHints) return g;
   const here = g.hint && g.hint.at === g.cur ? g.hint : null;
   // Choosing from a cast: point at the right actor.
   if (g.movie !== null) {

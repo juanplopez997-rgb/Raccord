@@ -232,7 +232,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   // the hinted actor is always listed, first, even if billed far down
   const shownCast = hintActor !== undefined && !cq ? [hintActor, ...listed.filter((a) => a !== hintActor)] : listed;
   const hintSpent = g.movie === null ? hintHere?.actor !== undefined : hintActor !== undefined;
-  const hintButton = (
+  const hintButton = g.noHints ? null : (
     <button className="btn g sm" disabled={g.hints >= 2 || hintSpent} onClick={() => onChange(ropeHint(g))}>
       {t.hint} · {2 - g.hints}
     </button>
@@ -251,7 +251,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? t.customRope : t.freePlay}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? (g.noHints ? `${t.customRope} · ${t.noHints}` : t.customRope) : t.freePlay}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />

@@ -1,14 +1,14 @@
-// Custom ropes: two actors picked by a player, shared as a link (?r=<from>-<to>, TMDB person ids).
-// Nothing is stored on a server: the link is the puzzle.
+// Custom ropes: two actors picked by a player, shared as a link (?r=<from>-<to>, TMDB person ids;
+// a trailing "-0" means no hints, for competitions). Nothing is stored on a server: the link is the puzzle.
 import { addFilm, loadExtra, people, registerPerson, type LiveFilm, type Person } from "./catalog";
 
-export const ropeKey = (a: number, b: number) => `${a}-${b}`;
+export const ropeKey = (a: number, b: number, noHints = false) => `${a}-${b}${noHints ? "-0" : ""}`;
 
-export function parseRopeKey(s: string | null): [number, number] | null {
-  const m = s?.match(/^(\d{1,9})-(\d{1,9})$/);
+export function parseRopeKey(s: string | null): [number, number, boolean] | null {
+  const m = s?.match(/^(\d{1,9})-(\d{1,9})(-0)?$/);
   if (!m) return null;
   const a = Number(m[1]), b = Number(m[2]);
-  return a && b && a !== b ? [a, b] : null;
+  return a && b && a !== b ? [a, b, !!m[3]] : null;
 }
 
 export const ropeLink = (origin: string, key: string) => `${origin}/?r=${key}`;
