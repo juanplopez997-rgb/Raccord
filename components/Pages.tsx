@@ -2,7 +2,7 @@
 import { SOURCE, movieById } from "@/lib/catalog";
 import { dayNumber, type GameId } from "@/lib/game";
 import { LangToggle, useT } from "@/lib/i18n";
-import { CONTACT_EMAIL, feedbackHref } from "@/lib/site";
+import { CONTACT_EMAIL, SOCIALS, feedbackHref } from "@/lib/site";
 import { useState } from "react";
 import { currentStreak, getStats, todaysResult } from "@/lib/storage";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
@@ -47,6 +47,7 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
         <span>{t.nextIn} <Countdown /></span>
       </div>
       <p className="note fbl"><Feedback /></p>
+      <Socials />
       {SOURCE === "sample" && (
         <p className="note">Running on the sample catalog. Add a TMDB key and run <code>npm run data</code> to load real films, faces and posters.</p>
       )}
@@ -100,6 +101,19 @@ export function Stats({ id, onPick, onOpen }: { id: GameId; onPick: (id: GameId)
   );
 }
 
+function Socials() {
+  return (
+    <div className="socials">
+      <a href={SOCIALS.instagram} target="_blank" rel="noopener" aria-label="Instagram">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+      </a>
+      <a href={SOCIALS.x} target="_blank" rel="noopener" aria-label="X">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>
+      </a>
+    </div>
+  );
+}
+
 /** Opens the mail app, and also copies the address: on desktop there's often no mail app to open. */
 function Feedback({ button }: { button?: boolean }) {
   const { t } = useT();
@@ -147,6 +161,7 @@ export function Help({ onStart }: { onStart: () => void }) {
         <div className="h">{t.feedbackTitle}</div>
         <p>{t.feedbackText}</p>
         <Feedback button />
+        <Socials />
       </div>
       <div className="sec pt0">
         <div className="h">{t.credits}</div>
