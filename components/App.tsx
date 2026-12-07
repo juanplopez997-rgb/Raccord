@@ -18,6 +18,9 @@ type Slots = { rope: { d?: RopeGame; f?: RopeGame; c?: RopeGame }; director: { d
 const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
   id === "rope" ? newRope(daily) : newDirector(daily, avoid?.kind === "director" ? avoid.index : undefined);
 
+/** Marker for the "bad rope link" note, worded at render time (the language may load after the link is read). */
+const BAD_ROPE = "bad-rope";
+
 export default function Root() {
   return (
     <LangProvider>
@@ -43,7 +46,14 @@ function App() {
     setMode((prev) => ({ ...prev, rope: "c" }));
     setLoadingRope(true);
     setError("");
-    await Promise.all([ensurePerson(a), ensurePerson(b)]);
+    const [pa, pb] = await Promise.all([ensurePerson(a), ensurePerson(b)]);
+    if (!pa || !pb) {
+      // Unknown actor id, or TMDB unreachable: back to the creator with a note.
+      setLoadingRope(false);
+      setError(BAD_ROPE);
+      history.replaceState(null, "", location.pathname);
+      return;
+    }
     const saved = loadCustom(ropeKey(a, b));
     const g = saved?.kind === "rope" ? saved : newCustomRope(a, b);
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
@@ -60,7 +70,7 @@ function App() {
       else {
         setView("rope");
         setMode((prev) => ({ ...prev, rope: "c" }));
-        setError(t.badRope);
+        setError(BAD_ROPE);
         history.replaceState(null, "", location.pathname);
       }
       setReady(true);
@@ -169,7 +179,7 @@ function App() {
           )}
         </div>
 
-        {error && <p className="note">{error}</p>}
+        {error && <p className="note">{error === BAD_ROPE ? t.badRope : error}</p>}
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}

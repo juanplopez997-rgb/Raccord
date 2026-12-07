@@ -143,6 +143,7 @@ export default function Create({ onPlay }: Props) {
       {ready && (
         <div className="sec pt4">
           <p className="cap1">{best === undefined ? t.checkingPath : best === null ? t.noPathYet : t.shortestIs(best)}</p>
+          {best === 1 && <p className="cap1 warn">{t.tooEasy}</p>}
           <input className="link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t.copyLink} />
           <div className="tools">
             <button className="btn" onClick={copy}>{copied ? `${t.linkCopied} ✓` : t.copyLink}</button>

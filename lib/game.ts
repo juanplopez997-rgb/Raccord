@@ -301,7 +301,10 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
     g.kind === "rope"
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
       : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
-  const line = g.state === "win" ? `${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
+  // Custom ropes are compared by films used, so say it in words too.
+  const n = g.kind === "rope" ? g.chain.length : 0;
+  const films = g.kind === "rope" && g.custom ? `${n} ${lang === "es" ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"} · ` : "";
+  const line = g.state === "win" ? `${films}${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
   const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
   return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}\n${link}`;
 }

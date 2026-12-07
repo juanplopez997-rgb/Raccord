@@ -330,3 +330,4 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .create .pick .who .push { margin-left: auto; }
 .create .cap1 { margin: 0 0 12px; color: var(--mu); font-size: 14px; }
 .create .link { width: 100%; font-size: 13px; color: var(--mu); margin-bottom: 12px; }
+.create .cap1.warn { color: #e8b64c; }

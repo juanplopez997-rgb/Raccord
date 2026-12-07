@@ -130,6 +130,7 @@ const en = {
   playIt: "Play it",
   makeAnother: "Make another",
   bestUnknown: "best possible: ?",
+  tooEasy: "They share a film, so it’s solved in one move. Try two actors further apart.",
   loadingRope: "Loading the rope…",
   badRope: "That rope link doesn’t work. Make a new one.",
   // director
@@ -277,6 +278,7 @@ const es: Dict = {
   playIt: "Jugarla",
   makeAnother: "Armar otra",
   bestUnknown: "mínimo posible: ?",
+  tooEasy: "Comparten una película, así que se resuelve en una jugada. Probá con dos actores más lejanos.",
   loadingRope: "Cargando la soga…",
   badRope: "Ese link de soga no funciona. Armá una nueva.",
   initials: "Iniciales",
