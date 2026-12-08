@@ -175,6 +175,18 @@ input:focus { outline: 0; background: #fff; color: #234; }
 @keyframes frame { from { opacity: 0; transform: translateY(30%); } }
 @keyframes focus { from { opacity: .35; filter: blur(8px); transform: scale(1.08); } to { opacity: 1; filter: none; transform: none; } }
 @keyframes bump { 40% { transform: scale(1.3); color: var(--g); } }
+/* With reduced motion the result still comes in and the weirdness still climbs, but only fading:
+   no sliding, zoom or blur; the landed tier lights up green instead of the focus pull. */
+@media (prefers-reduced-motion: reduce) {
+  .res.fresh > small, .res.fresh .yay, .res.fresh h2, .res.fresh .meter { animation: fadein .4s both !important; }
+  .res.fresh h2.tier span { animation: fadein .15s both !important; }
+  .res.fresh.landed h2.tier span, .res.fresh.won h2:not(.tier) { animation: lit 1s ease-out both !important; }
+  .res.fresh.landed .meter b { animation: lit .8s ease-out !important; }
+  .res.fresh .line, .res.fresh .tools, .res.fresh .nx { animation: fadein .45s var(--land) both !important; }
+  .res.fresh .tools { animation-delay: calc(var(--land) + 100ms) !important; }
+  .res.fresh .nx { animation-delay: calc(var(--land) + 200ms) !important; }
+}
+@keyframes lit { 0% { opacity: .3; color: var(--g); } 40% { opacity: 1; color: var(--g); } }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); }
 .steps li b { color: #fff; font-weight: 600; }

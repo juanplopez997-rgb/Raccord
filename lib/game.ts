@@ -369,32 +369,38 @@ export const WEIRD_TIERS = {
 };
 export const weirdTier = (w: number, lang: "en" | "es") => WEIRD_TIERS[lang][w < 15 ? 0 : w < 30 ? 1 : w < 45 ? 2 : w < 60 ? 3 : 4];
 
-/** The spoiler-free result people paste in chats, in the player's language, ending with a link to play. */
+/** The spoiler-free result people paste in chats, in the player's language: three lines, what was
+    played, how it went, and the link to play (a challenge, for a custom rope). The link's preview
+    card already shows a custom rope's name and faces, so the text doesn't repeat them. */
 export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const r = g.result;
   if (!r) return "";
-  const tag =
-    g.kind === "rope" && g.custom ? (g.name ? ` · “${g.name}”` : "") + `\n${personName(g.start)} → ${personName(g.target)}`
-    : g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`)
-    : lang === "es" ? " · juego libre" : " · free play";
-  // A custom rope's result links to the same rope, so friends can play it and compare.
-  const link = g.kind === "rope" && g.custom ? ropeLink(url, g.custom, g.name) : url;
+  const es = lang === "es";
+  const win = g.state === "win";
+  const custom = g.kind === "rope" && g.custom ? g : null;
+  const head = custom
+    ? `Raccord · ${personName(custom.start)} → ${personName(custom.target)}`
+    : `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${g.daily ? (es ? ` N.º ${g.num}` : ` No. ${g.num}`) : es ? " · juego libre" : " · free play"}`;
+  // The squares tell the story: green on the best path, yellow past it, a bulb per hint, red per miss.
   const squares =
     g.kind === "rope"
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
-      : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
-  // Custom ropes are compared by films used, so say it in words too.
-  const n = g.kind === "rope" ? g.chain.length : 0;
-  const films = g.kind === "rope" && g.custom ? `${n} ${lang === "es" ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"}` : "";
-  // The squares tell the story (green on the best path, yellow past it, a bulb per hint, red per miss);
-  // a custom rope adds films and time, which is what its ranking compares.
-  const extra = [films, g.state === "win" && r.ms !== undefined ? `⏱️ ${clock(r.ms)}` : ""].filter(Boolean).join(" · ");
-  const line = g.state === "win" ? squares + (extra ? `  ${extra}` : "") : `✕ ${squares}`;
-  // A won rope says how obscure the way was: the tier, then the number.
-  const weird = g.state === "win" && r.weird !== undefined ? `\n🎞️ ${weirdTier(r.weird, lang)} · ${lang === "es" ? "rareza" : "weirdness"} ${r.weird}` : "";
-  // place in the rope's ranking, as last seen
-  const place = g.kind === "rope" && g.place ? `\n🏆 ${lang === "es" ? `${g.place[0]}.º de ${g.place[1]}` : `#${g.place[0]} of ${g.place[1]}`}` : "";
-  // A custom rope's link is a challenge for whoever reads it: say so.
-  const invite = g.kind === "rope" && g.custom ? (lang === "es" ? "¿Te animás? " : "Your turn: ") : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${place}\n${invite}${link}`;
+      : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (win ? "🟩" : "");
+  // After them, a won rope's tier; a custom rope first adds films and time, which its ranking compares.
+  const n = custom ? custom.chain.length : 0;
+  const extra = win
+    ? [
+        custom ? `${n} ${es ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"}` : "",
+        custom && r.ms !== undefined ? clock(r.ms) : "",
+        r.weird !== undefined ? weirdTier(r.weird, lang) : "",
+      ].filter(Boolean).join(" · ")
+    : "";
+  const line = win ? squares + (extra ? `  ${extra}` : "") : `✕ ${squares}`;
+  if (!custom) return `${head}\n${line}\n${url}`;
+  // A custom rope's link is a challenge to whoever reads it, with the sender's place in its
+  // ranking once someone else has played it.
+  const place = custom.place && custom.place[1] > 1
+    ? es ? `Voy ${custom.place[0]}.º de ${custom.place[1]}. ` : `I'm #${custom.place[0]} of ${custom.place[1]}. `
+    : "";
+  return `${head}\n${line}\n${place}${es ? "¿Te animás?" : "Your turn:"} ${ropeLink(url, custom.custom!, custom.name)}`;
 }

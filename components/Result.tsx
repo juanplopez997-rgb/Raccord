@@ -50,12 +50,8 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
   const r = game.result!;
   const win = game.state === "win";
   const weird = win && game.kind === "rope" ? r.weird : undefined;
-  const run = useMemo(
-    () =>
-      typeof window !== "undefined" && r.at !== undefined && Date.now() - r.at < 3000 &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches,
-    [r]
-  );
+  // With reduced motion on (as Windows does with "Animation effects" off) it still plays, fading only.
+  const run = useMemo(() => r.at !== undefined && Date.now() - r.at < 3000, [r]);
   const shown = useClimb(weird, run) ?? weird;
   const landed = shown === weird;
   // when the rest of the result comes in: once the weirdness has landed
