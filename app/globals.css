@@ -326,6 +326,14 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .deck.minor .chip { top: 10px; left: 10px; }
 .deck.minor .free { bottom: 10px; right: 10px; padding: 6px 10px; font-size: 12px; }
 .decks { gap: 14px; }
+/* today's pair on the Rope card, ringed like in the game; the line under the title leaves room for the free play pill */
+.duo { position: absolute; z-index: 2; top: 12px; right: 12px; display: flex; align-items: center; }
+.duo .av { box-shadow: 0 0 0 2px #101417, 0 0 0 3.5px var(--g); }
+.duo .av:last-child { filter: grayscale(1); box-shadow: 0 0 0 2px #101417, 0 0 0 3.5px rgba(221,238,255,.4); }
+.duo i { width: 14px; height: 2px; margin: 0 4px; border-radius: 1px; background: #bfae8c; }
+.play .ct i { text-wrap: balance; }
+.deck .play .ct { padding-right: 128px; }
+.deck.minor .play .ct { padding-right: 112px; }
 @media (prefers-reduced-motion: reduce) { .mark i { animation: none !important; } }
 
 /* intro: first screen */

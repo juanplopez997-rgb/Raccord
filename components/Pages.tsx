@@ -1,10 +1,10 @@
 "use client";
-import { SOURCE, movieById } from "@/lib/catalog";
-import { dayNumber, type GameId } from "@/lib/game";
+import { SOURCE, filmographies, movieById, personName } from "@/lib/catalog";
+import { dayNumber, newRope, type GameId } from "@/lib/game";
 import { LangToggle, useT } from "@/lib/i18n";
 import { CONTACT_EMAIL, SOCIALS, feedbackHref } from "@/lib/site";
-import { useState } from "react";
-import { currentStreak, getStats, todaysResult } from "@/lib/storage";
+import { useMemo, useState } from "react";
+import { currentStreak, getStats, loadDaily, todaysResult } from "@/lib/storage";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
 export const GAMES: Record<GameId, { name: string; cover: string }> = {
@@ -20,10 +20,26 @@ function Status({ id }: { id: GameId }) {
   return g.state === "win" ? <Stars n={g.result!.stars} className="st" /> : <span className="st lost">{t.missed}</span>;
 }
 
+/** Today's Rope pair (the same one the daily deals) and, once Director is done, its answer. */
+function useToday() {
+  return useMemo(() => {
+    let pair: [number, number] | null = null;
+    try {
+      const g = loadDaily("rope") ?? newRope(true);
+      if (g.kind === "rope") pair = [g.start, g.target];
+    } catch {}
+    const d = todaysResult("director");
+    return { pair, director: d?.kind === "director" ? personName(filmographies[d.index].director) : null };
+  }, []);
+}
+
 export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => void; stats: (id: GameId) => void }) {
   const { t } = useT();
   const date = new Date().toLocaleDateString(t.locale, { weekday: "long", month: "long", day: "numeric" });
   const streak = Math.max(...IDS.map((id) => currentStreak(getStats(id))));
+  const { pair, director } = useToday();
+  const line = (id: GameId) =>
+    id === "rope" && pair ? t.ropePair(personName(pair[0]), personName(pair[1])) : id === "director" && director ? director : t.games[id].tagline;
   return (
     <>
       <div className="mast">
@@ -36,7 +52,8 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
             <button className="play" onClick={() => open(id, "d")} aria-label={t.playToday(GAMES[id].name)}>
               <img src={GAMES[id].cover} alt="" />
               <span className="chip"><Status id={id} /></span>
-              <span className="ct"><b>{GAMES[id].name}</b><i>{t.games[id].tagline}</i></span>
+              {id === "rope" && pair && <span className="duo" aria-hidden><Avatar id={pair[0]} small /><i /><Avatar id={pair[1]} small /></span>}
+              <span className="ct"><b>{GAMES[id].name}</b><i>{line(id)}</i></span>
             </button>
             <button className="free" onClick={() => open(id, "n")}>{t.freePlay}</button>
           </div>
