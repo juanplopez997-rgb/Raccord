@@ -18,11 +18,13 @@ export const metadata: Metadata = {
     url: SITE_URL,
     siteName: "Raccord",
     type: "website",
+    images: [{ url: "/api/og", width: 1200, height: 630, alt: "Raccord: daily games for film people" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Raccord · Daily film games",
     description,
+    images: ["/api/og"],
   },
 };
 

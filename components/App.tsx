@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_HOST } from "@/lib/site";
+import { argentinePool, loadExtra } from "@/lib/catalog";
 import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
 import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
 import Create from "./Create";
@@ -20,6 +21,7 @@ const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
 
 /** Marker for the "bad rope link" note, worded at render time (the language may load after the link is read). */
 const BAD_ROPE = "bad-rope";
+const SCOPE_KEY = "dissolve:ropeScope";
 
 export default function Root() {
   return (
@@ -39,6 +41,8 @@ function App() {
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [loadingRope, setLoadingRope] = useState(false);
+  // Free play of Rope from all films, or only from Argentine cinema (remembered on this device)
+  const [arScope, setArScope] = useState(false);
 
   /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
       so each link is played once; from the creator (`fresh`) it always starts over. */
@@ -80,6 +84,11 @@ function App() {
       setReady(true);
       return;
     }
+    try {
+      if (localStorage.getItem(SCOPE_KEY) === "ar") setArScope(true);
+    } catch {
+      /* storage blocked */
+    }
     if (!seenHelp() || location.hash === "#intro") {
       markHelpSeen();
       setView("intro");
@@ -94,17 +103,30 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const open = (id: GameId, m: Mode | "n") => {
+  const open = (id: GameId, m: Mode | "n", ar = arScope, retried = false) => {
     if (m === "c") {
       setMode((prev) => ({ ...prev, [id]: "c" }));
       setError("");
       return go(id);
     }
     if (location.search) history.replaceState(null, "", location.pathname);
+    const arRope = id === "rope" && m !== "d" && ar;
+    if (arRope && !argentinePool().length && !retried) {
+      // Argentine cinema is a separate file: load it, then build the puzzle
+      setMode((prev) => ({ ...prev, rope: "f" }));
+      setLoadingRope(true);
+      go(id);
+      loadExtra().then(() => {
+        setLoadingRope(false);
+        open(id, m, ar, true);
+      });
+      return;
+    }
     try {
       const slot = { ...slots[id] } as { d?: Game; f?: Game };
       if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
-      if (m === "n" || (m === "f" && !slot.f)) slot.f = make(id, false, slot.f);
+      const wrongScope = id === "rope" && !!slot.f && !!(slot.f as RopeGame).ar !== ar;
+      if (m === "n" || (m === "f" && (!slot.f || wrongScope))) slot.f = id === "rope" ? newRope(false, ar) : make(id, false, slot.f);
       setSlots((prev) => ({ ...prev, [id]: slot }) as Slots);
       setMode((prev) => ({ ...prev, [id]: m === "d" ? "d" : "f" }));
       setError("");
@@ -128,6 +150,17 @@ function App() {
   };
 
   const game: Game | undefined = view === "rope" || view === "director" ? (slots[view] as Record<Mode, Game | undefined>)[mode[view]] : undefined;
+
+  const pickScope = (ar: boolean) => {
+    if (ar === arScope) return;
+    setArScope(ar);
+    try {
+      localStorage.setItem(SCOPE_KEY, ar ? "ar" : "all");
+    } catch {
+      /* storage blocked: the choice lasts this visit */
+    }
+    open("rope", "n", ar);
+  };
 
   /** Leaves the current custom rope and goes back to the creator. */
   const newCustom = () => {
@@ -187,7 +220,14 @@ function App() {
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
-        {view === "rope" && mode.rope === "c" && loadingRope && <p className="note">{t.loadingRope}</p>}
+        {view === "rope" && mode.rope === "f" && (
+          <div className="scope" role="group" aria-label={t.freePlay}>
+            {([[false, t.allFilms], [true, t.argentineCinema]] as const).map(([ar, label]) => (
+              <button key={label} className={arScope === ar ? "on" : ""} onClick={() => pickScope(ar)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
         {view === "rope" && mode.rope === "c" && !game && !loadingRope && <Create onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)} />}
         {game?.kind === "rope" && !loadingRope && (
           <Rope

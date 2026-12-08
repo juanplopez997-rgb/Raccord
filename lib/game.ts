@@ -1,4 +1,4 @@
-import { baseGraph, dailyDirectors, directedAll, filmographies, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
+import { argentinePool, baseGraph, dailyDirectors, directedAll, filmographies, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
 import { ropeLink } from "./custom";
 
 /* ---------- dates and seeds ---------- */
@@ -82,6 +82,8 @@ export type RopeGame = Base & {
   custom?: string;
   /** Competition rope: hints are off. */
   noHints?: boolean;
+  /** Free play drawn from Argentine cinema. */
+  ar?: boolean;
   /** Custom rope: the name its creator gave it, carried in the link (&n=). */
   name?: string;
 };
@@ -111,18 +113,21 @@ export function shortestPath(a: number, b: number, exclude: Set<number> = new Se
   return path;
 }
 
-export function newRope(daily: boolean): RopeGame {
+/** A puzzle between two well-known actors. `ar`: free play drawn from Argentine cinema (needs loadExtra()). */
+export function newRope(daily: boolean, ar = false): RopeGame {
   const r = rng(seedFor(daily, 0));
+  const pool = ar ? argentinePool() : ropePool;
+  if (!pool.length) throw new Error("Could not load Argentine cinema.");
   for (let i = 0; i < 4000; i++) {
-    const a = ropePool[(r() * ropePool.length) | 0];
-    const b = ropePool[(r() * ropePool.length) | 0];
+    const a = pool[(r() * pool.length) | 0];
+    const b = pool[(r() * pool.length) | 0];
     if (a === b) continue;
-    const path = shortestPath(a, b, undefined, baseGraph);
+    const path = shortestPath(a, b, undefined, ar ? liveGraph : baseGraph);
     if (path && path.length >= 2 && path.length <= 3)
       return {
         kind: "rope", daily, num: dayNumber(), lives: 3, state: "play", msg: "",
         start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-        best: path.length, path,
+        best: path.length, path, ...(ar && !daily ? { ar: true } : {}),
       };
   }
   throw new Error("Could not build a Rope puzzle from this catalog.");

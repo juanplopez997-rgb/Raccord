@@ -220,6 +220,11 @@ if (typeof window !== "undefined") {
 /* ---------- Argentine cinema, loaded on demand ---------- */
 type ExtraFile = { films: [number, string, number, string | null, number, number[], number[]][]; people: [number, string, string | null][] };
 let extra: Promise<void> | null = null;
+let arPool: number[] = [];
+/** Best-known actors of Argentine cinema; empty until loadExtra() is done. Ranked by career, not by one hit:
+    each film adds log(votes), so a bit part in a blockbuster counts less than a long filmography. */
+export const argentinePool = () => arPool;
+const AR_POOL = 100, AR_MIN_FILMS = 8;
 /** Loads public/data/ar.json (Argentine films with full casts) into the rope graph, once. */
 export function loadExtra(): Promise<void> {
   extra ??= fetch("/data/ar.json")
@@ -233,6 +238,16 @@ export function loadExtra(): Promise<void> {
           cast: cast.flatMap((a) => people.get(a) ?? []),
           directors: directors.flatMap((p) => people.get(p) ?? []),
         });
+      const films = new Map<number, number>(), votes = new Map<number, number>();
+      for (const [, , , , pop, cast] of d.films)
+        for (const a of cast) {
+          films.set(a, (films.get(a) ?? 0) + 1);
+          votes.set(a, (votes.get(a) ?? 0) + Math.log1p(pop));
+        }
+      arPool = [...films].filter(([a, n]) => n >= AR_MIN_FILMS && people.has(a))
+        .sort((x, y) => votes.get(y[0])! - votes.get(x[0])!)
+        .slice(0, AR_POOL)
+        .map(([a]) => a);
       actorIndex = null;
     })
     .catch(() => {
