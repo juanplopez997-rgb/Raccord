@@ -375,10 +375,21 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .create .toggle span { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--dim); }
 .create .toggle b { font-size: 15px; color: #fff; font-weight: 600; }
 
-/* Free play: all films or Argentine cinema */
-.scope { display: flex; justify-content: center; gap: 8px; margin: 14px 0 -4px; }
-.scope button { font: 600 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--mu); background: none; border: 1px solid rgba(255,255,255,.14); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
-.scope button.on { color: #fff; border-color: var(--g); }
+/* Free play settings: one chip saying the mode, opening both choices (films, cast) */
+.mode { position: relative; display: flex; justify-content: center; margin: 14px 16px -4px; }
+.mode .pick { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; font: 600 13px var(--sans); color: #fff; background: none; border: 1px solid rgba(255,255,255,.16); border-radius: 999px; padding: 7px 10px 7px 11px; cursor: pointer; }
+.mode .pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mode .pick svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mode .pick .tune { color: var(--g); }
+.mode .pick .cv { color: var(--dim); transition: transform .2s; }
+.mode .pick[aria-expanded="true"] { border-color: var(--g); }
+.mode .pick[aria-expanded="true"] .cv { transform: rotate(180deg); }
+.mode .menu { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 20; width: min(320px, 100%); padding: 12px; background: var(--sf2); border: 1px solid var(--ln2); border-radius: 12px; box-shadow: 0 18px 40px rgba(0,0,0,.6); animation: fadein .15s ease both; }
+.mode .menu small { display: block; margin: 0 2px 6px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.mode .opts + small { margin-top: 12px; }
+.mode .opts { display: flex; background: #1a2026; border-radius: 9px; padding: 3px; }
+.mode .opts button { flex: 1; border: 0; background: none; padding: 8px 4px; border-radius: 7px; font: 600 14px var(--sans); color: var(--mu); cursor: pointer; }
+.mode .opts button.on { background: #678; color: #fff; }
 
 /* Custom rope clock and tiebreak rule */
 .stage .h .clock { margin-left: auto; margin-right: 12px; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--mu); letter-spacing: .04em; }
@@ -405,6 +416,4 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .mine .row { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--ln); }
 .mine .row .opt { border-bottom: 0; flex: 1; min-width: 0; }
 .mine .row .opt small { display: block; font: 400 12px var(--sans); color: var(--dim); margin-top: 2px; }
-.scope.sub { margin-top: 8px; }
-.scope.sub button { font-size: 11px; padding: 6px 12px; }
 .board .cap1.tb { margin: 12px 0 0; font-size: 12px; color: var(--dim); }

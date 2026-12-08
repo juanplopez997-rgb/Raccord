@@ -8,6 +8,7 @@ import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/
 import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
 import Create from "./Create";
 import Director from "./Director";
+import ModePicker from "./ModePicker";
 import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Rope from "./Rope";
 import { Icon, Seg } from "./ui";
@@ -250,20 +251,7 @@ function App() {
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
-        {view === "rope" && mode.rope === "f" && (
-          <div className="scope" role="group" aria-label={t.freePlay}>
-            {([[false, t.allFilms], [true, t.argentineCinema]] as const).map(([ar, label]) => (
-              <button key={label} className={arScope === ar ? "on" : ""} onClick={() => pickScope(ar)}>{label}</button>
-            ))}
-          </div>
-        )}
-        {view === "rope" && mode.rope === "f" && (
-          <div className="scope sub" role="group" aria-label={t.freePlay}>
-            {([[0, t.everyone], [2, t.actorsOnly], [1, t.actressesOnly]] as const).map(([o, label]) => (
-              <button key={label} className={only === o ? "on" : ""} onClick={() => pickOnly(o)}>{label}</button>
-            ))}
-          </div>
-        )}
+        {view === "rope" && mode.rope === "f" && <ModePicker ar={arScope} only={only} onAr={pickScope} onOnly={pickOnly} />}
         {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
         {view === "rope" && mode.rope === "c" && !game && !loadingRope && (
           <Create

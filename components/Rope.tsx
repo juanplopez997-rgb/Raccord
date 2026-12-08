@@ -276,7 +276,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : [t.freePlay, g.ar ? t.argentineCinema : "", g.only === 1 ? t.actressesOnly : g.only === 2 ? t.actorsOnly : ""].filter(Boolean).join(" · ")}{g.custom && play && g.startedAt ? <Clock from={g.startedAt} /> : null}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : t.freePlay}{g.custom && play && g.startedAt ? <Clock from={g.startedAt} /> : null}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
