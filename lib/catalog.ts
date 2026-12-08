@@ -9,6 +9,8 @@ export type Movie = {
   pop: number;
   cast: number[];
   directors: number[];
+  /** Argentine production: its weirdness is measured against Argentine cinema. */
+  ar?: boolean;
 };
 export type Person = { id: number; name: string; photo: string | null };
 type Catalog = { source: "sample" | "tmdb"; generatedAt: string; movies: Movie[]; people: Person[] };
@@ -169,6 +171,7 @@ let liveFilms: LiveFilm[] = [];
 function merge(d: LiveFilm) {
   for (const p of [...d.cast, ...d.directors]) if (!people.has(p.id)) people.set(p.id, p);
   let m = movieById.get(d.movie.id);
+  if (m && d.movie.ar !== undefined) m.ar = d.movie.ar;
   if (!m) {
     m = { ...d.movie, cast: [], directors: d.directors.map((p) => p.id) };
     movies.push(m);
@@ -234,7 +237,7 @@ export function loadExtra(): Promise<void> {
       for (const [id, name, photo] of d.people) if (!people.has(id)) people.set(id, { id, name, photo });
       for (const [id, title, year, poster, pop, cast, directors] of d.films)
         merge({
-          movie: { id, title, year, poster, pop },
+          movie: { id, title, year, poster, pop, ar: true },
           cast: cast.flatMap((a) => people.get(a) ?? []),
           directors: directors.flatMap((p) => people.get(p) ?? []),
         });

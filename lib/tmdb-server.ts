@@ -34,6 +34,8 @@ export type TmdbMovie = {
   vote_count?: number;
   genre_ids?: number[];
   genres?: { id: number }[];
+  origin_country?: string[];
+  production_countries?: { iso_3166_1: string }[];
 };
 export type TmdbPerson = { id: number; name: string; profile_path?: string | null; order?: number; job?: string; character?: string | null };
 
@@ -44,6 +46,10 @@ export const isDocumentary = (m: { genre_ids?: number[]; genres?: { id: number }
 
 /** "Self (archive footage)": old footage of someone, not a role, so it doesn't link anyone. */
 export const isArchive = (c: { character?: string | null }) => /archive|archival|archivo|stock footage/i.test(c.character ?? "");
+
+/** An Argentine film by country of origin, as ar.json counts them (producing countries if origin is missing). */
+export const isArgentine = (m: { origin_country?: string[]; production_countries?: { iso_3166_1: string }[] }) =>
+  m.origin_country?.length ? m.origin_country.includes("AR") : !!m.production_countries?.some((c) => c.iso_3166_1 === "AR");
 
 export const toMovie = (m: TmdbMovie) => ({
   id: m.id,

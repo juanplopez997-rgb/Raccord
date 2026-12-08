@@ -348,6 +348,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
           </div>
           <input
             id="rope-q"
+            autoFocus={n > 0}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && results[0] && pick(results[0])}

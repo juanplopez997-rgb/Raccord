@@ -45,17 +45,23 @@ export function clock(ms: number): string {
 }
 
 /* ---------- weirdness ----------
-   How far off the beaten track a Rope went, 0 to 100, from TMDB vote counts: a film with 42,000+ votes
-   (Interstellar) is 0, one with 50 or fewer is 100, on a log scale. Each film the player chose counts,
-   and so does each actor they jumped to, rated by the most-voted film we know them from. */
-const WEIRD_TOP = Math.log(42000), WEIRD_BOTTOM = Math.log(50);
-const obscurity = (votes: number) => Math.min(1, Math.max(0, (WEIRD_TOP - Math.log(votes + 1)) / (WEIRD_TOP - WEIRD_BOTTOM)));
-const actorVotes = (a: number) => Math.max(0, ...(moviesByActor.get(a) ?? []).map((id) => movieById.get(id)?.pop ?? 0));
+   How far off the beaten track a Rope went, 0 to 100, from TMDB vote counts on a log scale: a film with
+   42,000+ votes (Interstellar) is 0, one with 50 or fewer is 100. Argentine films are measured against
+   Argentine cinema, which TMDB's mostly foreign voters rate far less: 1,500+ votes (Relatos salvajes,
+   El secreto de sus ojos) is 0, 3 or fewer is 100. Each film the player chose counts, and so does each
+   actor they jumped to, rated by their best-known film. */
+const SCALE = { world: [Math.log(42000), Math.log(50)], ar: [Math.log(1500), Math.log(4)] } as const;
+function obscurity(m: { pop: number; ar?: boolean } | undefined): number {
+  if (!m) return 1;
+  const [top, bottom] = m.ar ? SCALE.ar : SCALE.world;
+  return Math.min(1, Math.max(0, (top - Math.log(m.pop + 1)) / (top - bottom)));
+}
+const actorObscurity = (a: number) => Math.min(1, ...(moviesByActor.get(a) ?? []).map((id) => obscurity(movieById.get(id))));
 
 export function weirdness(g: RopeGame): number | undefined {
   if (!g.chain.length) return undefined;
-  const films = g.chain.map((s) => obscurity(movieById.get(s.movie)?.pop ?? 0));
-  const actors = g.chain.filter((s) => s.to !== g.target).map((s) => obscurity(actorVotes(s.to)));
+  const films = g.chain.map((s) => obscurity(movieById.get(s.movie)));
+  const actors = g.chain.filter((s) => s.to !== g.target).map((s) => actorObscurity(s.to));
   const all = [...films, ...actors];
   return Math.round((100 * all.reduce((a, b) => a + b, 0)) / all.length);
 }
