@@ -1,7 +1,7 @@
 "use client";
 import { clock, shareText, type Game } from "@/lib/game";
 import { useT } from "@/lib/i18n";
-import { SITE_HOST } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { Countdown, Stars } from "./ui";
 
 type Props = {
@@ -39,7 +39,7 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
         </div>
       )}
       {game.kind === "rope" && game.custom && win && <p className="tb">{t.tiebreak}</p>}
-      <div className="share">{shareText(game, lang, SITE_HOST)}</div>
+      <div className="share">{shareText(game, lang, SITE_URL)}</div>
       <div className="tools">
         <button className="btn" onClick={onShare}>{note || t.share}</button>
         <button className="btn g" onClick={onAgain}>{againLabel ?? t.playAgain}</button>

@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
-import { SITE_HOST } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
 import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
 import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
@@ -172,7 +172,8 @@ function App() {
 
   const share = async () => {
     if (!game?.result) return;
-    const text = shareText(game, lang, SITE_HOST);
+    // the full https:// address: WhatsApp on iOS doesn't turn a bare domain with a path into a link
+    const text = shareText(game, lang, SITE_URL);
     try {
       if (navigator.share && matchMedia("(hover: none)").matches) {
         await navigator.share({ text });

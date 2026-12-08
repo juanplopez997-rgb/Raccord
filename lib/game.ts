@@ -349,5 +349,7 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const line = g.state === "win" ? `${films}${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
   const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
   const time = g.state === "win" && r.ms !== undefined ? `\n⏱️ ${clock(r.ms)}` : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}\n${link}`;
+  // A custom rope's link is a challenge for whoever reads it: say so.
+  const invite = g.kind === "rope" && g.custom ? (lang === "es" ? "¿Te animás? " : "Your turn: ") : "";
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}\n${invite}${link}`;
 }
