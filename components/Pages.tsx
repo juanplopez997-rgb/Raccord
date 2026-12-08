@@ -89,7 +89,7 @@ export function Stats({ id, onPick, onOpen }: { id: GameId; onPick: (id: GameId)
         <div className="today">
           {g ? (
             <span>
-              {g.state === "win" ? <><Stars n={g.result!.stars} className="st" /> <span className="mu">&nbsp;{g.result!.points} {t.pts}</span></> : <span className="st lost">{t.missed}</span>}
+              {g.state === "win" ? <Stars n={g.result!.stars} className="st" /> : <span className="st lost">{t.missed}</span>}
             </span>
           ) : (
             <span className="st no">{t.notPlayedYet}</span>

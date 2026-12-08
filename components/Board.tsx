@@ -83,6 +83,7 @@ export default function Board({ g, onChange }: { g: RopeGame; onChange: (g: Rope
           </>}
         </ol>
       ) : <p className="empty-msg">{t.rankEmpty}</p>)}
+      {b && b.total > 1 && <p className="cap1 tb">{t.tiebreakShort}</p>}
       {err && <p className="cap1 warn">{t.rankError}</p>}
       {b && <button className="more" onClick={load}>{t.refresh} ↻</button>}
     </div>

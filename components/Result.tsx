@@ -1,7 +1,6 @@
 "use client";
-import { clock, shareText, type Game } from "@/lib/game";
+import { clock, type Game } from "@/lib/game";
 import { useT } from "@/lib/i18n";
-import { SITE_URL } from "@/lib/site";
 import { Countdown, Stars } from "./ui";
 
 type Props = {
@@ -15,31 +14,40 @@ type Props = {
   againLabel?: string;
 };
 
+/** The end of a game. A won rope leads with how obscure the way was (its rarity tier): that's what
+    players show off. Everything else stays to one line; the rules live in the help screen. */
 export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain, againLabel }: Props) {
-  const { lang, t } = useT();
+  const { t } = useT();
   const r = game.result!;
   const win = game.state === "win";
+  const weird = win && game.kind === "rope" ? r.weird : undefined;
   return (
     <div className="res">
-      <small>{eyebrow}</small>
-      <h2>{title}</h2>
-      {win ? (
+      {weird !== undefined ? (
         <>
-          <div className="big"><Stars n={r.stars} /></div>
-          <p>{t.summary(game)} · <b>{r.points} {t.pts}</b>{r.ms !== undefined && <> · <span className="time">⏱ {clock(r.ms)}</span></>}</p>
+          <p className="yay">{title}</p>
+          <h2 className="tier">{t.weirdTier(weird)}</h2>
+          <div className="meter" aria-label={`${t.weirdLabel} ${weird}/100`}>
+            <span>{t.weirdLabel}</span>
+            <div className="wb" aria-hidden><em style={{ width: `${Math.max(3, weird)}%` }} /></div>
+            <b>{weird}</b>
+          </div>
         </>
       ) : (
-        <p>{game.kind === "rope" && !game.path.length ? "" : lostLine}</p>
+        <>
+          <small>{eyebrow}</small>
+          <h2>{title}</h2>
+        </>
       )}
-      {r.weird !== undefined && (
-        <div className="weird" title={t.weirdHelp}>
-          <div className="wl"><span>{t.weirdLabel}</span><b>{r.weird}<small>/100</small></b><i>{t.weirdTier(r.weird)}</i></div>
-          <div className="wb" aria-hidden><em style={{ width: `${Math.max(3, r.weird)}%` }} /></div>
-          <p>{t.weirdHelp}</p>
-        </div>
+      {win ? (
+        <p className="line">
+          <Stars n={r.stars} className="st" />
+          <span>{t.summary(game)}</span>
+          {r.ms !== undefined && <span className="time">{clock(r.ms)}</span>}
+        </p>
+      ) : (
+        game.kind !== "rope" || game.path.length ? <p className="line">{lostLine}</p> : null
       )}
-      {game.kind === "rope" && game.custom && win && <p className="tb">{t.tiebreak}</p>}
-      <div className="share">{shareText(game, lang, SITE_URL)}</div>
       <div className="tools">
         <button className="btn" onClick={onShare}>{note || t.share}</button>
         <button className="btn g" onClick={onAgain}>{againLabel ?? t.playAgain}</button>

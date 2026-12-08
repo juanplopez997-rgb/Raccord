@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { movieById, personName } from "./catalog";
-import type { Game, GameId, Msg } from "./game";
+import { weirdTier, type Game, type GameId, type Msg } from "./game";
 
 export type Lang = "en" | "es";
 
@@ -51,7 +51,7 @@ const en = {
   play: "Play",
   // help
   helpHero: "Two games. One new challenge each day.",
-  helpRope: "You get two actors. Name a film the current actor was in, then name who from that film you jump to next, until you reach the target. Every wrong film or actor costs a life. Stuck? A hint shows the film’s cast. Using more films than the minimum, or asking for hints, costs stars. Your weirdness score shows how obscure your picks were.",
+  helpRope: "You get two actors. Name a film the current actor was in, then name who from that film you jump to next, until you reach the target. Every wrong film or actor costs a life. Stuck? A hint shows the film’s cast. Using more films than the minimum, or asking for hints, costs stars. Your weirdness says how obscure your way was: from Blockbuster to Criterion-core.",
   helpDirector: "You see three films by the same director. Every wrong guess or clue reveals another film, up to five, and then the director’s initials. Three misses and you’re out.",
   helpDailyTitle: "Daily & streaks",
   helpDaily: "Each game has one daily challenge, the same for everyone. Win on consecutive days to build a streak. Free play doesn’t count toward your stats.",
@@ -114,7 +114,7 @@ const en = {
   shortestPath: "Shortest path",
   step: (a: string, m: string, b: string) => <><b>{a}</b> in <em>{m}</em> with <b>{b}</b></>,
   weirdLabel: "Weirdness",
-  weirdTier: (w: number): string => (w < 20 ? "Mainstream" : w < 35 ? "Cult" : w < 50 ? "Deep cut" : "Cinematheque"),
+  weirdTier: (w: number): string => weirdTier(w, "en"),
   weirdHelp: "How obscure the films and actors you picked were.",
   // custom ropes
   custom: "Create",
@@ -122,6 +122,7 @@ const en = {
   createTitle: "Make your own rope",
   createHelp: "Pick any two actors and send the link. Everyone plays the same rope, once, and compares how many films they needed.",
   tiebreak: "Fewest films wins. Tied? Higher weirdness wins, then the faster time.",
+  tiebreakShort: "Fewest films wins. Ties go to the weirder rope, then the faster.",
   rematch: "Challenge back",
   rematchName: (name: string) => (name ? `Rematch: ${name}` : "Rematch"),
   rankTitle: "Ranking",
@@ -240,7 +241,7 @@ const es: Dict = {
   view: "Ver",
   play: "Jugar",
   helpHero: "Dos juegos. Un desafío nuevo cada día.",
-  helpRope: "Te damos dos actores. Nombrá una película en la que actuó el actor actual y después nombrá a quién de esa película saltás, hasta llegar al objetivo. Cada película o actor equivocado te cuesta una vida. ¿Trabado? Una pista te muestra el elenco. Usar más películas que el mínimo, o pedir pistas, te cuesta estrellas. Tu puntaje de rareza muestra qué tan desconocido fue lo que elegiste.",
+  helpRope: "Te damos dos actores. Nombrá una película en la que actuó el actor actual y después nombrá a quién de esa película saltás, hasta llegar al objetivo. Cada película o actor equivocado te cuesta una vida. ¿Trabado? Una pista te muestra el elenco. Usar más películas que el mínimo, o pedir pistas, te cuesta estrellas. Tu rareza dice qué tan desconocido fue tu camino: de Taquillero a De Sala Lugones.",
   helpDirector: "Ves tres películas del mismo director. Cada intento fallido o pista revela otra película, hasta cinco, y después las iniciales del director. Con tres errores, perdés.",
   helpDailyTitle: "Diario y rachas",
   helpDaily: "Cada juego tiene un desafío diario, el mismo para todos. Ganá días seguidos para armar una racha. El juego libre no cuenta para tus estadísticas.",
@@ -300,13 +301,14 @@ const es: Dict = {
   shortestPath: "Camino más corto",
   step: (a, m, b) => <><b>{a}</b> en <em>{m}</em> con <b>{b}</b></>,
   weirdLabel: "Rareza",
-  weirdTier: (w) => (w < 20 ? "Taquillero" : w < 35 ? "De culto" : w < 50 ? "Joyita escondida" : "Cinemateca"),
+  weirdTier: (w) => weirdTier(w, "es"),
   weirdHelp: "Qué tan desconocidas eran las películas y los actores que elegiste.",
   custom: "Armar",
   customRope: "Soga personalizada",
   createTitle: "Armá tu propia soga",
   createHelp: "Elegí dos actores cualquiera y mandá el link. Todos juegan la misma soga, una sola vez, y comparan cuántas películas necesitaron.",
   tiebreak: "Gana quien use menos películas. ¿Empate? Gana la mayor rareza y, si sigue, el menor tiempo.",
+  tiebreakShort: "Gana quien use menos películas. Si empatan, la de más rareza y después la más rápida.",
   rematch: "Devolvé el desafío",
   rematchName: (name) => (name ? `Revancha: ${name}` : "Revancha"),
   rankTitle: "Ranking",

@@ -142,22 +142,24 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .res { padding: 30px 16px 24px; text-align: center; }
 .res small { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
 .res h2 { margin: 6px 0 0; font: 600 30px/1.15 var(--serif); color: #fff; text-wrap: balance; }
-.res .big { font-size: 28px; letter-spacing: .08em; color: var(--g); margin: 12px 0 2px; }
-.res .big s { text-decoration: none; color: #456; }
+
 .res p { color: var(--mu); margin: 2px 0 0; }
 .res p b { color: #fff; font-weight: 600; }
-.share { margin: 18px auto 0; font: 13px/1.5 ui-monospace, Menlo, Consolas, monospace; color: var(--mu); white-space: pre-wrap; background: var(--sf2); border-radius: 3px; padding: 10px 14px; text-align: left; display: inline-block; }
+
 .res .tools { justify-content: center; margin-top: 16px; }
-.weird { max-width: 300px; margin: 18px auto 0; text-align: left; }
-.weird .wl { display: flex; align-items: baseline; gap: 8px; }
-.weird .wl span { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); }
-.weird .wl b { font: 600 20px var(--serif); color: #fff; font-variant-numeric: tabular-nums; }
-.weird .wl b small { display: inline; font: 400 12px var(--sans); letter-spacing: 0; text-transform: none; color: var(--dim); }
-.weird .wl i { margin-left: auto; font: italic 400 15px var(--serif); color: var(--b); }
-.weird .wb { height: 4px; margin-top: 6px; border-radius: 2px; background: var(--sf); overflow: hidden; }
-.weird .wb em { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--g), var(--b) 55%, #c08cff); }
-.res .weird p { margin-top: 6px; font-size: 12px; color: var(--dim); }
+
 .res .nx { margin-top: 16px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+/* won rope: the rarity tier is the headline */
+.res .yay { margin: 0; font: italic 400 17px var(--serif); color: var(--mu); }
+.res h2.tier { margin: 2px 0 0; font: 600 clamp(30px, 11.6vw, 44px)/1.05 var(--serif); letter-spacing: -.01em; }
+.res .meter { display: flex; align-items: center; gap: 10px; width: min(260px, 80%); margin: 14px auto 0; }
+.res .meter span { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
+.res .meter b { font: 600 15px var(--sans); color: #fff; font-variant-numeric: tabular-nums; }
+.res .wb { flex: 1; height: 4px; border-radius: 2px; background: var(--sf); overflow: hidden; }
+.res .wb em { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--g), var(--b) 55%, #c08cff); }
+.res .line { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; font-size: 14px; }
+.res .line .st { font-size: 15px; }
+.res .tools { margin-top: 20px; }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); }
 .steps li b { color: #fff; font-weight: 600; }
@@ -354,7 +356,6 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 /* Custom rope clock and tiebreak rule */
 .stage .h .clock { margin-left: auto; margin-right: 12px; font: 600 13px var(--sans); font-variant-numeric: tabular-nums; color: var(--mu); letter-spacing: .04em; }
 .res .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.res .tb { font-size: 13px; color: var(--dim); margin: 10px auto 0; max-width: 34em; }
 
 /* Custom rope ranking, nickname and "your ropes" */
 .board .h span, .mine .h span { text-transform: none; letter-spacing: 0; color: var(--dim); }
@@ -379,3 +380,4 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .mine .row .opt small { display: block; font: 400 12px var(--sans); color: var(--dim); margin-top: 2px; }
 .scope.sub { margin-top: 8px; }
 .scope.sub button { font-size: 11px; padding: 6px 12px; }
+.board .cap1.tb { margin: 12px 0 0; font-size: 12px; color: var(--dim); }

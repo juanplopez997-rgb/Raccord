@@ -360,12 +360,19 @@ export const directorGiveUp = (g: DirectorGame): DirectorGame => (g.state === "p
 export type Game = RopeGame | DirectorGame;
 export type GameId = Game["kind"];
 
+/** Rarity tiers, from the multiplex to the cinematheque: the headline of a won rope. */
+export const WEIRD_TIERS = {
+  en: ["Blockbuster", "Late-night cable", "Cult", "Festival circuit", "Criterion-core"],
+  es: ["Taquillero", "De cable", "De culto", "De Bafici", "De Sala Lugones"],
+};
+export const weirdTier = (w: number, lang: "en" | "es") => WEIRD_TIERS[lang][w < 15 ? 0 : w < 30 ? 1 : w < 45 ? 2 : w < 60 ? 3 : 4];
+
 /** The spoiler-free result people paste in chats, in the player's language, ending with a link to play. */
 export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const r = g.result;
   if (!r) return "";
   const tag =
-    g.kind === "rope" && g.custom ? (g.name ? ` · “${g.name}”` : "") + ` · ${personName(g.start)} → ${personName(g.target)}`
+    g.kind === "rope" && g.custom ? (g.name ? ` · “${g.name}”` : "") + `\n${personName(g.start)} → ${personName(g.target)}`
     : g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`)
     : lang === "es" ? " · juego libre" : " · free play";
   // A custom rope's result links to the same rope, so friends can play it and compare.
@@ -376,13 +383,16 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
       : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (g.state === "win" ? "🟩" : "");
   // Custom ropes are compared by films used, so say it in words too.
   const n = g.kind === "rope" ? g.chain.length : 0;
-  const films = g.kind === "rope" && g.custom ? `${n} ${lang === "es" ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"} · ` : "";
-  const line = g.state === "win" ? `${films}${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
-  const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
-  const time = g.state === "win" && r.ms !== undefined ? `\n⏱️ ${clock(r.ms)}` : "";
+  const films = g.kind === "rope" && g.custom ? `${n} ${lang === "es" ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"}` : "";
+  // The squares tell the story (green on the best path, yellow past it, a bulb per hint, red per miss);
+  // a custom rope adds films and time, which is what its ranking compares.
+  const extra = [films, g.state === "win" && r.ms !== undefined ? `⏱️ ${clock(r.ms)}` : ""].filter(Boolean).join(" · ");
+  const line = g.state === "win" ? squares + (extra ? `  ${extra}` : "") : `✕ ${squares}`;
+  // A won rope says how obscure the way was: the tier, then the number.
+  const weird = g.state === "win" && r.weird !== undefined ? `\n🎞️ ${weirdTier(r.weird, lang)} · ${lang === "es" ? "rareza" : "weirdness"} ${r.weird}` : "";
   // place in the rope's ranking, as last seen
   const place = g.kind === "rope" && g.place ? `\n🏆 ${lang === "es" ? `${g.place[0]}.º de ${g.place[1]}` : `#${g.place[0]} of ${g.place[1]}`}` : "";
   // A custom rope's link is a challenge for whoever reads it: say so.
   const invite = g.kind === "rope" && g.custom ? (lang === "es" ? "¿Te animás? " : "Your turn: ") : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}${place}\n${invite}${link}`;
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${place}\n${invite}${link}`;
 }
