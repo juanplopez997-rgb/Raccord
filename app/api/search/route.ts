@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTmdb, tmdb, toMovie, type TmdbMovie } from "@/lib/tmdb-server";
+import { hasTmdb, isDocumentary, tmdb, toMovie, type TmdbMovie } from "@/lib/tmdb-server";
 
 // GET /api/search?q=the+cobbler → up to 8 films from all of TMDB
 export async function GET(req: Request) {
@@ -9,7 +9,7 @@ export async function GET(req: Request) {
   try {
     const r = await tmdb<{ results: TmdbMovie[] }>("/search/movie", { query: q, include_adult: "false" });
     // the client ranks these together with its own catalog matches (see rankMovies)
-    const results = r.results.filter((m) => m.release_date).map(toMovie).slice(0, 20);
+    const results = r.results.filter((m) => m.release_date && !isDocumentary(m)).map(toMovie).slice(0, 20);
     return NextResponse.json({ results });
   } catch {
     return NextResponse.json({ error: "TMDB unavailable" }, { status: 502 });

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTmdb, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
+import { hasTmdb, isArchive, isDocumentary, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
 
 type Found = TmdbPerson & { known_for_department?: string; known_for?: { title?: string; name?: string }[] };
 
@@ -7,8 +7,8 @@ type Found = TmdbPerson & { known_for_department?: string; known_for?: { title?:
 const MIN_FILMS = 2;
 async function actsInFilms(id: number) {
   try {
-    const c = await tmdb<{ cast: { id: number }[] }>(`/person/${id}/movie_credits`);
-    return new Set(c.cast.map((m) => m.id)).size >= MIN_FILMS;
+    const c = await tmdb<{ cast: { id: number; character?: string | null; genre_ids?: number[] }[] }>(`/person/${id}/movie_credits`);
+    return new Set(c.cast.filter((m) => !isArchive(m) && !isDocumentary(m)).map((m) => m.id)).size >= MIN_FILMS;
   } catch {
     return false;
   }

@@ -32,8 +32,18 @@ export type TmdbMovie = {
   release_date?: string;
   poster_path?: string | null;
   vote_count?: number;
+  genre_ids?: number[];
+  genres?: { id: number }[];
 };
-export type TmdbPerson = { id: number; name: string; profile_path?: string | null; order?: number; job?: string };
+export type TmdbPerson = { id: number; name: string; profile_path?: string | null; order?: number; job?: string; character?: string | null };
+
+/** TMDB genre id of documentaries: their "cast" is people appearing as themselves, so they're left out. */
+export const DOCUMENTARY = 99;
+export const isDocumentary = (m: { genre_ids?: number[]; genres?: { id: number }[] }) =>
+  !!(m.genre_ids?.includes(DOCUMENTARY) || m.genres?.some((g) => g.id === DOCUMENTARY));
+
+/** "Self (archive footage)": old footage of someone, not a role, so it doesn't link anyone. */
+export const isArchive = (c: { character?: string | null }) => /archive|archival|archivo|stock footage/i.test(c.character ?? "");
 
 export const toMovie = (m: TmdbMovie) => ({
   id: m.id,

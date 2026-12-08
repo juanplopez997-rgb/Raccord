@@ -73,14 +73,15 @@ const add = (p) => {
   return p.id;
 };
 const films = details
-  .filter((m) => m && m.release_date && m.credits)
+  // documentaries' casts are people as themselves; archive footage isn't a role
+  .filter((m) => m && m.release_date && m.credits && !m.genres?.some((g) => g.id === 99))
   .map((m) => ({
     id: m.id,
     title: m.title,
     year: Number(m.release_date.slice(0, 4)),
     poster: m.poster_path || null,
     pop: m.vote_count || 0,
-    cast: [...new Set(m.credits.cast.map(add))],
+    cast: [...new Set(m.credits.cast.filter((c) => !/archive|archival|archivo|stock footage/i.test(c.character ?? "")).map(add))],
     directors: m.credits.crew.filter((c) => c.job === "Director").map(add),
   }));
 

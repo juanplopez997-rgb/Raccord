@@ -77,7 +77,8 @@ const addPerson = (p) => {
 };
 
 const movies = details
-  .filter((m) => m && m.release_date && m.credits)
+  // documentaries' casts are people as themselves; archive footage isn't a role
+  .filter((m) => m && m.release_date && m.credits && !m.genres?.some((g) => g.id === 99))
   .map((m) => ({
     id: m.id,
     title: m.title,
@@ -85,7 +86,7 @@ const movies = details
     poster: m.poster_path || null,
     pop: m.vote_count || 0,
     cast: m.credits.cast
-      .filter((c) => c.order < CAST_PER_MOVIE && c.known_for_department === "Acting")
+      .filter((c) => c.order < CAST_PER_MOVIE && c.known_for_department === "Acting" && !/archive|archival|archivo|stock footage/i.test(c.character ?? ""))
       .map(addPerson),
     directors: m.credits.crew.filter((c) => c.job === "Director").map(addPerson),
   }));

@@ -1,4 +1,5 @@
 import raw from "@/data/catalog.json";
+import pool from "@/data/rope-pool.json";
 
 export type Movie = {
   id: number;
@@ -46,13 +47,10 @@ export const liveGraph = {
 };
 export type Graph = { films: Pick<Map<number, number[]>, "get" | "has">; cast: Pick<Map<number, number[]>, "get"> };
 
-/** Well-known actors used as puzzle endpoints: in 3+ films, ranked by the popularity of their films. */
-export const ropePool: number[] = [...moviesByActor.entries()]
-  .filter(([, ms]) => ms.length >= 3)
-  .map(([a, ms]) => [a, ms.reduce((s, id) => s + (movieById.get(id)?.pop ?? 0), 0)] as const)
-  .sort((x, y) => y[1] - x[1])
-  .slice(0, 200)
-  .map(([a]) => a);
+/** Well-known actors used as puzzle endpoints: the 200 in 3+ films whose films are most voted.
+    The list is frozen in data/rope-pool.json, so cleaning or growing the catalog never changes the
+    dailies (an actor dropped from the catalog would just never form a puzzle). */
+export const ropePool: number[] = pool;
 
 /* ---------- Director: filmographies ---------- */
 export type Filmography = { director: number; films: Movie[] };
@@ -189,6 +187,18 @@ export const addFilm = (d: LiveFilm) => merge(d);
 
 /** Adds a film fetched from TMDB (or completes the cast of one already in the catalog). */
 export function registerFilm(d: LiveFilm) {
+  // TMDB's answer is the whole cast: anyone we had that it no longer lists (an archive-footage
+  // credit cached by an older version, say) is dropped from this film.
+  const m = movieById.get(d.movie.id);
+  if (m) {
+    const now = new Set(d.cast.map((p) => p.id));
+    for (const a of m.cast.filter((a) => !now.has(a))) {
+      const list = moviesByActor.get(a)?.filter((id) => id !== m.id);
+      if (list?.length) moviesByActor.set(a, list);
+      else moviesByActor.delete(a);
+    }
+    m.cast = m.cast.filter((a) => now.has(a));
+  }
   merge(d);
   liveFilms = [...liveFilms.filter((f) => f.movie.id !== d.movie.id), d].slice(-LIVE_MAX);
   try {
