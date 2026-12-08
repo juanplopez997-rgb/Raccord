@@ -5,9 +5,11 @@ import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
 import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
-import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
+import { matchLink, matchOver, matchRope, matchShareText, newMatch, type Match } from "@/lib/match";
+import { loadCustom, loadDaily, loadMatch, markHelpSeen, recordDaily, saveCustom, saveMatch, saveProgress, seenHelp } from "@/lib/storage";
 import Create from "./Create";
 import Director from "./Director";
+import { MatchResult, Progress } from "./Match";
 import ModePicker from "./ModePicker";
 import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Rope from "./Rope";
@@ -22,6 +24,7 @@ const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
 
 /** Marker for the "bad rope link" note, worded at render time (the language may load after the link is read). */
 const BAD_ROPE = "bad-rope";
+const BAD_MATCH = "bad-match";
 const SCOPE_KEY = "dissolve:ropeScope";
 const ONLY_KEY = "dissolve:ropeOnly";
 /** Where a free rope is set aside while you play another mode: film scope plus who can link. */
@@ -52,12 +55,92 @@ function App() {
   const [only, setOnly] = useState<Only | 0>(0);
   // The free rope of each mode you switched away from: switching back resumes it if it isn't finished.
   const parked = useRef<Record<string, RopeGame>>({});
+  // A match being played (several custom ropes in one link), shown in place of the creator
+  const [match, setMatch] = useState<Match | null>(null);
+  const [createKind, setCreateKind] = useState<"one" | "match">("one"); // the creator's tab after a match
+
+  const keepMatch = (m: Match) => {
+    saveMatch(m);
+    setMatch(m);
+  };
+
+  /** Loads rope i's actors and deals it; the next rope's actors start loading in the background. */
+  const startRope = async (m: Match, i: number) => {
+    setLoadingRope(true);
+    setError("");
+    const [a, b] = m.pairs[i];
+    const [pa, pb] = await Promise.all([ensurePerson(a), ensurePerson(b)]);
+    setLoadingRope(false);
+    if (!pa || !pb) {
+      // Unknown actor id in the link, or TMDB unreachable
+      if (!m.ropes.length) {
+        setMatch(null);
+        setError(BAD_MATCH);
+        history.replaceState(null, "", location.pathname);
+      } else setError(t.loadError);
+      return;
+    }
+    keepMatch({ ...m, ropes: [...m.ropes, matchRope(m, i)] });
+    window.scrollTo(0, 0);
+    if (i + 1 < m.pairs.length) m.pairs[i + 1].forEach((id) => ensurePerson(id));
+  };
+
+  /** Opens a match: from a link it resumes this browser's earlier game (each link is played once);
+      from the creator (`fresh`) it always starts over. */
+  const playMatch = async (key: string, rawName = "", fresh = false) => {
+    const name = cleanName(rawName);
+    setPrefill("");
+    setNote("");
+    setError("");
+    setView("rope");
+    setMode((prev) => ({ ...prev, rope: "c" }));
+    setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: undefined } }));
+    const saved = fresh ? null : loadMatch(key);
+    const m = saved ? (name && !saved.name ? { ...saved, name } : saved) : newMatch(key, name);
+    if (!m) {
+      setMatch(null);
+      setError(BAD_MATCH);
+      history.replaceState(null, "", location.pathname);
+      return;
+    }
+    history.replaceState(null, "", matchLink("", key, m.name));
+    window.scrollTo(0, 0);
+    if (!m.ropes.length) {
+      setMatch(m);
+      return startRope(m, 0);
+    }
+    keepMatch(m);
+    // the rope in play (or the next one) needs its actors' films for searching and checking
+    const cur = m.ropes[m.ropes.length - 1];
+    if (cur.state === "play") {
+      setLoadingRope(true);
+      await Promise.all([ensurePerson(cur.start), ensurePerson(cur.target)]);
+      setLoadingRope(false);
+    } else if (m.ropes.length < m.pairs.length) m.pairs[m.ropes.length].forEach((id) => ensurePerson(id));
+  };
+
+  /** After a rope of the match: deal the next one, or show the match's result after the last. */
+  const nextRope = () => {
+    if (!match) return;
+    setNote("");
+    if (match.ropes.length < match.pairs.length) startRope(match, match.ropes.length);
+    else {
+      keepMatch({ ...match, done: true });
+      window.scrollTo(0, 0);
+    }
+  };
+
+  const updateMatchRope = (g: Game) => {
+    if (!match || g.kind !== "rope") return;
+    keepMatch({ ...match, ropes: [...match.ropes.slice(0, -1), g] });
+  };
 
   /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
       so each link is played once; from the creator (`fresh`) it always starts over. */
   const playCustom = async (a: number, b: number, noHints = false, rawName = "", fresh = false) => {
     const name = cleanName(rawName);
     setPrefill("");
+    setMatch(null);
     setView("rope");
     setMode((prev) => ({ ...prev, rope: "c" }));
     setLoadingRope(true);
@@ -82,6 +165,11 @@ function App() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
+    if (params.has("p")) {
+      playMatch(params.get("p") ?? "", params.get("n") ?? "");
+      setReady(true);
+      return;
+    }
     if (params.has("r")) {
       const key = parseRopeKey(params.get("r"));
       if (key) playCustom(...key, params.get("n") ?? "");
@@ -167,6 +255,9 @@ function App() {
   };
 
   const game: Game | undefined = view === "rope" || view === "director" ? (slots[view] as Record<Mode, Game | undefined>)[mode[view]] : undefined;
+  const matchView = view === "rope" && mode.rope === "c" && !!match;
+  const matchDone = !!match?.done && matchOver(match);
+  const matchCur = match?.ropes[match.ropes.length - 1];
 
   const pickScope = (ar: boolean) => {
     if (ar === arScope) return;
@@ -193,7 +284,14 @@ function App() {
   /** Leaves the current custom rope and goes back to the creator. */
   /** Back to the creator; after a custom rope, with the rematch's name filled in. */
   const newCustom = () => {
-    if (game?.kind === "rope" && game.custom) setPrefill(t.rematchName(game.name ?? ""));
+    if (matchView && match) {
+      setPrefill(t.rematchName(match.name ?? ""));
+      setCreateKind("match");
+      setMatch(null);
+    } else {
+      if (game?.kind === "rope" && game.custom) setPrefill(t.rematchName(game.name ?? ""));
+      setCreateKind("one");
+    }
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: undefined } }));
     history.replaceState(null, "", location.pathname);
     setNote("");
@@ -201,9 +299,9 @@ function App() {
   };
 
   const share = async () => {
-    if (!game?.result) return;
+    if (matchView ? !matchDone : !game?.result) return;
     // the full https:// address: WhatsApp on iOS doesn't turn a bare domain with a path into a link
-    const text = shareText(game, lang, SITE_URL);
+    const text = matchView && match ? matchShareText(match, lang, SITE_URL) : shareText(game!, lang, SITE_URL);
     try {
       if (navigator.share && matchMedia("(hover: none)").matches) {
         await navigator.share({ text });
@@ -235,7 +333,7 @@ function App() {
             {view === "home" || view === "help" ? (
               <LangToggle />
             ) : (
-              <button className={`ib${game && game.state !== "play" ? "" : " off"}`} onClick={share} aria-label={t.shareResult}>{Icon.share}</button>
+              <button className={`ib${(matchView ? matchDone : game && game.state !== "play") ? "" : " off"}`} onClick={share} aria-label={t.shareResult}>{Icon.share}</button>
             )}
           </div>
           {(view === "rope" || view === "director") && (
@@ -247,22 +345,37 @@ function App() {
           )}
         </div>
 
-        {error && <p className="note">{error === BAD_ROPE ? t.badRope : error}</p>}
+        {error && <p className="note">{error === BAD_ROPE ? t.badRope : error === BAD_MATCH ? t.badMatch : error}</p>}
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
         {view === "rope" && mode.rope === "f" && <ModePicker ar={arScope} only={only} onAr={pickScope} onOnly={pickOnly} />}
         {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
-        {view === "rope" && mode.rope === "c" && !game && !loadingRope && (
+        {view === "rope" && mode.rope === "c" && !game && !match && !loadingRope && (
           <Create
             key={prefill}
             initialName={prefill}
+            initialKind={createKind}
             onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)}
+            onPlayMatch={(key, name) => playMatch(key, name, true)}
             onOpen={(key, name) => {
+              if (key.includes(".")) return playMatch(key, name);
               const k = parseRopeKey(key);
               if (k) playCustom(...k, name);
             }}
           />
+        )}
+        {matchView && match && (
+          matchDone ? (
+            <MatchResult m={match} note={note} onShare={share} onAgain={newCustom} onChange={keepMatch} />
+          ) : (
+            <>
+              <Progress m={match} />
+              {matchCur && !loadingRope && (
+                <Rope key={match.ropes.length} g={matchCur} onChange={updateMatchRope} note={note} onShare={share} onAgain={newCustom} onNext={nextRope} />
+              )}
+            </>
+          )
         )}
         {game?.kind === "rope" && !loadingRope && (
           <Rope

@@ -1,38 +1,53 @@
 "use client";
 import { useEffect, useState } from "react";
-import { clock, type RopeGame } from "@/lib/game";
+import { clock } from "@/lib/game";
 import { useT } from "@/lib/i18n";
-import { enterBoard, getBoard, NICK_MAX, savedNick, type Board as Data, type Entry } from "@/lib/rank";
+import { enterBoard, getBoard, NICK_MAX, savedNick, type Board as Data, type Entry, type Score } from "@/lib/rank";
 
 const TOP = 10;
 
-/** A custom rope's ranking: a winner enters it under a nickname (required), everyone can see it. */
-export default function Board({ g, onChange }: { g: RopeGame; onChange: (g: RopeGame) => void }) {
+type Props = {
+  /** The rope's or match's key. */
+  rk: string;
+  /** What this device would enter; null when it can't (a lost rope, a game from before rankings). */
+  score: Score | null;
+  /** This device already entered. */
+  ranked: boolean;
+  /** A lost rope: says why it isn't ranked. */
+  lost?: boolean;
+  tiebreak: string;
+  onPlace: (rank: number, total: number) => void;
+  /** Shown with the place, e.g. how a match's total came out. */
+  place?: [number, number];
+};
+
+/** A custom rope's or match's ranking: a finisher enters it under a nickname (required), everyone can see it. */
+export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, place }: Props) {
   const { t } = useT();
   const [b, setB] = useState<Data | null | undefined>(undefined); // undefined: loading, null: no rankings here
   const [nick, setNick] = useState(savedNick);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
-  // games finished before rankings existed have no time, so they can't be ranked fairly
-  const canEnter = g.state === "win" && g.result?.ms !== undefined && !g.ranked;
+  const canEnter = !!score && !ranked;
 
   const show = (x: Data | null) => {
     setB(x);
-    if (x?.rank && (g.place?.[0] !== x.rank || g.place?.[1] !== x.total)) onChange({ ...g, ranked: true, place: [x.rank, x.total] });
+    if (x?.rank && (place?.[0] !== x.rank || place?.[1] !== x.total)) onPlace(x.rank, x.total);
   };
   const load = async () => {
     setErr(false);
     try {
-      show(await getBoard(g.custom!));
+      show(await getBoard(rk));
     } catch {
       setErr(true);
     }
   };
   const join = async (name: string) => {
+    if (!score) return;
     setBusy(true);
     setErr(false);
     try {
-      show(await enterBoard(g, name));
+      show(await enterBoard(rk, score, name));
     } catch {
       setErr(true);
     }
@@ -40,11 +55,11 @@ export default function Board({ g, onChange }: { g: RopeGame; onChange: (g: Rope
   };
 
   useEffect(() => {
-    // with a nickname from before, a winner goes straight in
+    // with a nickname from before, a finisher goes straight in
     if (canEnter && savedNick()) join(savedNick());
     else load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [g.custom]);
+  }, [rk]);
 
   if (b === null) return null;
   const clean = nick.replace(/\s+/g, " ").trim();
@@ -72,7 +87,7 @@ export default function Board({ g, onChange }: { g: RopeGame; onChange: (g: Rope
       )}
       {(b === undefined || busy) && <p className="cap1">{t.loadingRank}</p>}
       {b?.rank && <p className="place">{t.yourPlace(b.rank, b.total)}</p>}
-      {b && g.state !== "win" && <p className="cap1">{t.lostNoRank}</p>}
+      {b && lost && <p className="cap1">{t.lostNoRank}</p>}
       {b && (b.top.length ? (
         <ol className="lb">
           <li className="hd"><span className="p">#</span><b /><span>{t.colFilms}</span><span>{t.colWeird}</span><span>{t.colTime}</span></li>
@@ -83,7 +98,7 @@ export default function Board({ g, onChange }: { g: RopeGame; onChange: (g: Rope
           </>}
         </ol>
       ) : <p className="empty-msg">{t.rankEmpty}</p>)}
-      {b && b.total > 1 && <p className="cap1 tb">{t.tiebreakShort}</p>}
+      {b && b.total > 1 && <p className="cap1 tb">{tiebreak}</p>}
       {err && <p className="cap1 warn">{t.rankError}</p>}
       {b && <button className="more" onClick={load}>{t.refresh} ↻</button>}
     </div>

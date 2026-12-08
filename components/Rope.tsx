@@ -2,14 +2,16 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
 import { MAX_HINTS, clock, fits, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { PENALTY, ropeScore } from "@/lib/match";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
 import Board from "./Board";
 import Result from "./Result";
-import { Avatar, Lives, Poster } from "./ui";
+import { Avatar, Lives, Poster, Stars } from "./ui";
 
-type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void };
+/** onNext: a rope of a match, finished, moves on to the next rope (or the match's result). */
+type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void; onNext?: () => void };
 type Peek = { movie: number; x: number; y: number; pinned: boolean };
 
 const idx = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -145,7 +147,7 @@ function Steps({ list }: { list: Step[] }) {
   );
 }
 
-export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
+export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Props) {
   const { t } = useT();
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<Peek | null>(null);
@@ -262,7 +264,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
       {g.movie !== null && !castOpen && hintActor === undefined ? t.showCast : t.hint} · {MAX_HINTS - g.hints}
     </button>
   );
-  const skip = g.daily || g.custom ? (
+  const skip = g.daily || g.custom || g.match ? (
     <button className={`btn g sm push${quitting ? " warn" : ""}`} onClick={() => (quitting ? onChange(ropeGiveUp(g)) : setQuitting(true))}>
       {quitting ? t.tapGiveUp : t.giveUp}
     </button>
@@ -276,7 +278,14 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : t.freePlay}{g.custom && play && g.startedAt ? <Clock from={g.startedAt} /> : null}<Lives n={g.lives} /></div>
+        <div className="h">
+          {g.daily ? t.dailyNo(g.num)
+            : g.match ? [g.name || t.matchTitle, t.ropeOf(g.match[0] + 1, g.match[1]), g.noHints ? t.noHints : ""].filter(Boolean).join(" · ")
+            : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ")
+            : t.freePlay}
+          {(g.custom || g.match) && play && g.startedAt ? <Clock from={g.startedAt} /> : null}
+          <Lives n={g.lives} />
+        </div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
@@ -456,17 +465,49 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
 
       {!play && (
         <>
-          <Result
-            game={g}
-            eyebrow={t.aToB(personName(g.start), personName(g.target))}
-            title={won ? t.madeIt : g.lives > 0 ? t.gaveUp : t.outOfLives}
-            lostLine={t.wayThrough}
-            note={note}
-            onShare={onShare}
-            onAgain={onAgain}
-            againLabel={g.custom ? t.rematch : undefined}
-          />
-          {g.custom && <Board g={g} onChange={onChange} />}
+          {g.match ? (
+            // a rope of a match: how it went, what it adds to the total, then on to the next one
+            <div className="res mstep">
+              <small>{t.ropeOf(g.match[0] + 1, g.match[1])}</small>
+              <h2>{won ? t.films(n) : g.lives > 0 ? t.gaveUp : t.outOfLives}</h2>
+              <p className="line">
+                {won ? (
+                  <>
+                    <Stars n={g.result!.stars} className="st" />
+                    {g.result?.ms !== undefined && <span className="time">{clock(g.result.ms)}</span>}
+                  </>
+                ) : (
+                  <span className="pen">{t.penalty(g.best || PENALTY, ropeScore(g))}</span>
+                )}
+              </p>
+              <div className="tools">
+                <button className="btn" onClick={onNext}>{g.match[0] + 1 < g.match[1] ? t.nextRope : t.seeResult}</button>
+              </div>
+            </div>
+          ) : (
+            <Result
+              game={g}
+              eyebrow={t.aToB(personName(g.start), personName(g.target))}
+              title={won ? t.madeIt : g.lives > 0 ? t.gaveUp : t.outOfLives}
+              lostLine={t.wayThrough}
+              note={note}
+              onShare={onShare}
+              onAgain={onAgain}
+              againLabel={g.custom ? t.rematch : undefined}
+            />
+          )}
+          {g.custom && (
+            <Board
+              rk={g.custom}
+              // games finished before rankings existed have no time, so they can't be ranked fairly
+              score={won && g.result?.ms !== undefined ? { films: n, weird: g.result.weird ?? 0, ms: g.result.ms, hints: g.hints } : null}
+              ranked={!!g.ranked}
+              lost={!won}
+              tiebreak={t.tiebreakShort}
+              place={g.place}
+              onPlace={(r, total) => onChange({ ...g, ranked: true, place: [r, total] })}
+            />
+          )}
           {g.path.length > 0 && (g.state === "lose" || n > g.best) && (
             <div className="sec pt0">
               <div className="h">{t.shortestPath}</div>

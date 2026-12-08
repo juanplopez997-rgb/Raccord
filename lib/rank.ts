@@ -1,9 +1,10 @@
-// Client side of the custom-rope rankings (see lib/rank-server.ts). No accounts: a random id per
-// device keeps one entry per rope, and the last nickname used is remembered.
-import type { RopeGame } from "./game";
+// Client side of the custom-rope and match rankings (see lib/rank-server.ts). No accounts: a random id
+// per device keeps one entry per rope or match, and the last nickname used is remembered.
 
 export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string; me?: boolean };
 export type Board = { total: number; top: Entry[]; rank?: number; mine?: Entry };
+/** What a finished rope or match sends: films, weirdness, ms, hints. */
+export type Score = { films: number; weird: number; ms: number; hints: number };
 
 const DEVICE = "dissolve:device", NICK = "dissolve:nick";
 const read = (k: string) => {
@@ -37,22 +38,19 @@ export async function getBoard(key: string): Promise<Board | null> {
   return r.json();
 }
 
-export async function enterBoard(g: RopeGame, nick: string): Promise<Board | null> {
+export async function enterBoard(key: string, s: Score, nick: string): Promise<Board | null> {
   write(NICK, nick);
   const r = await fetch("/api/rank", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      key: g.custom, device: deviceId(), nick,
-      films: g.chain.length, weird: g.result?.weird ?? 0, ms: g.result?.ms ?? 0, hints: g.hints,
-    }),
+    body: JSON.stringify({ key, device: deviceId(), nick, ...s }),
   });
   if (r.status === 503) return null;
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
 
-/** How many finished each rope; empty when rankings aren't available. */
+/** How many finished each rope or match; empty when rankings aren't available. */
 export async function getCounts(keys: string[]): Promise<Record<string, number>> {
   if (!keys.length) return {};
   try {

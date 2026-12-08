@@ -111,6 +111,8 @@ export type RopeGame = Base & {
   names?: [string, string];
   /** Custom rope: the name its creator gave it, carried in the link (&n=). */
   name?: string;
+  /** A rope of a match (lib/match): [its index, how many ropes the match has]. */
+  match?: [number, number];
 };
 
 /** TMDB gender of a one-gender rope: 1 actresses only, 2 actors only. */

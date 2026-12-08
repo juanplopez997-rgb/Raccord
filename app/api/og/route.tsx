@@ -137,10 +137,66 @@ function ropeCard(a: Who, b: Who, name: string, noHints: boolean) {
   );
 }
 
+/** Two small overlapping faces, as in the creator's list of a match's ropes. */
+function Mini({ who, first }: { who: Who; first?: boolean }) {
+  const d = 70;
+  return (
+    <div style={{ display: "flex", width: d + 8, height: d + 8, borderRadius: 999, border: "4px solid #0c1116", marginLeft: first ? 0 : -20, background: "#2a3440", alignItems: "center", justifyContent: "center", fontFamily: "Figtree", fontSize: 24, color: "#8b9bab" }}>
+      {who.photo ? <img src={who.photo} width={d} height={d} style={{ borderRadius: 999, objectFit: "cover" }} /> : initials(who.name)}
+    </div>
+  );
+}
+
+const SHOWN = 4; // ropes listed on a match's card; the rest are counted
+
+function matchCard(pairs: [Who, Who][], total: number, name: string, noHints: boolean) {
+  return (
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#0c1116", padding: "44px 70px 0" }}>
+      <div style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between" }}>
+        <Logo s={0.32} />
+        <div style={{ display: "flex", fontFamily: "Figtree", fontSize: 24, color: "#8b9bab", letterSpacing: "0.12em" }}>
+          {`MATCH · ${total} ROPES${noHints ? " · NO HINTS" : ""}`}
+        </div>
+      </div>
+      <div style={{ display: "flex", fontFamily: "Serif", fontStyle: "italic", fontSize: name ? 56 : 48, color: name ? "#fff" : "#c8d3dd", marginTop: 24, lineHeight: 1.1 }}>
+        {name || "Fewest films in total wins."}
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
+        {pairs.slice(0, SHOWN).map(([a, b], i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", height: 92, borderTop: i ? "2px solid #1f2933" : "none" }}>
+            <div style={{ display: "flex", width: 44, fontFamily: "Figtree", fontSize: 26, color: "#5d6b78" }}>{i + 1}</div>
+            <Mini who={a} first />
+            <Mini who={b} />
+            <div style={{ display: "flex", marginLeft: 26, fontFamily: "Serif", fontWeight: 600, fontSize: 36, color: "#fff" }}>
+              {`${a.name}  →  ${b.name}`}
+            </div>
+          </div>
+        ))}
+        {total > SHOWN && (
+          <div style={{ display: "flex", marginTop: 6, fontFamily: "Serif", fontStyle: "italic", fontSize: 30, color: GREEN }}>
+            {`+ ${total - SHOWN} more ${total - SHOWN === 1 ? "rope" : "ropes"}`}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export async function GET(req: Request) {
   const params = new URL(req.url).searchParams;
   const m = params.get("r")?.match(/^(\d{1,9})-(\d{1,9})(-0)?$/);
   const opts = { ...size, fonts: await fonts(), headers };
+  const p = params.get("p");
+  if (p && /^\d{1,9}-\d{1,9}(\.\d{1,9}-\d{1,9}){1,9}(\.0)?$/.test(p) && hasTmdb()) {
+    const parts = p.split(".");
+    const noHints = parts[parts.length - 1] === "0";
+    const ids = (noHints ? parts.slice(0, -1) : parts).map((x) => x.split("-"));
+    const shown = await Promise.all(ids.slice(0, SHOWN).map((pair) => Promise.all(pair.map(person))));
+    if (shown.every(([a, b]) => a && b)) {
+      const name = (params.get("n") ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+      return new ImageResponse(matchCard(shown as [Who, Who][], ids.length, name, noHints), opts);
+    }
+  }
   if (m && hasTmdb()) {
     const [a, b] = await Promise.all([person(m[1]), person(m[2])]);
     if (a && b) {

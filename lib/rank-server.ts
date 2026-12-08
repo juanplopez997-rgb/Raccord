@@ -26,7 +26,10 @@ export async function redis(cmds: (string | number)[][]): Promise<unknown[]> {
 /** n: nickname, f: films, w: weirdness, t: ms, h: hints, e: entry id */
 export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string };
 
+/** A rope's key, or a match's (several ropes joined by dots: see lib/match). */
 export const KEY_RE = /^\d{1,9}-\d{1,9}(-0)?$/;
+export const MATCH_KEY_RE = /^\d{1,9}-\d{1,9}(\.\d{1,9}-\d{1,9}){1,9}(\.0)?$/;
+export const isKey = (k: string) => KEY_RE.test(k) || MATCH_KEY_RE.test(k);
 const TTL = 60 * 60 * 24 * 365; // a rope's ranking lives a year after its last entry
 const TOP = 10;
 
@@ -36,12 +39,14 @@ const score = (x: Entry) => x.f * 1e12 + (100 - x.w) * 1e9 + Math.min(Math.round
 export const cleanNick = (s: unknown) =>
   typeof s === "string" ? s.replace(/[\u0000-\u001f\u007f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 20) : "";
 
-/** Validates what a player sends; null if it doesn't look like a real finished rope. */
-export function toEntry(b: Record<string, unknown>): Entry | null {
+/** Validates what a player sends; null if it doesn't look like a real finished rope (or match: up to
+    10 ropes, so more films and hints). */
+export function toEntry(b: Record<string, unknown>, match = false): Entry | null {
   const n = cleanNick(b.nick);
   const f = Number(b.films), w = Number(b.weird), t = Number(b.ms), h = Number(b.hints ?? 0);
   const int = (v: number, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
-  if (!n || !int(f, 1, 40) || !int(w, 0, 100) || !int(t, 0, 365 * 864e5) || !int(h, 0, 3)) return null;
+  const ropes = match ? 10 : 1;
+  if (!n || !int(f, 1, 40 * ropes) || !int(w, 0, 100) || !int(t, 0, 365 * 864e5) || !int(h, 0, 3 * ropes)) return null;
   return { n, f, w, t, h, e: crypto.randomUUID().slice(0, 8) };
 }
 

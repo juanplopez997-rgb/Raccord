@@ -1,4 +1,5 @@
 import { dayKey, yesterdayKey, type Game, type GameId, type RopeGame } from "./game";
+import type { Match } from "./match";
 
 // Stats live in this browser only. Accounts and a database come later.
 const PREFIX = "dissolve:";
@@ -65,8 +66,9 @@ export function recordDaily(g: Game): Game {
 export const loadCustom = (key: string) => get<Game | null>("custom:" + key, null);
 export const saveCustom = (g: Game) => g.kind === "rope" && g.custom && set("custom:" + g.custom, g);
 
-/** Ropes this device created (copied or played from the creator): k key, n name, a both actors' names. */
-export type Made = { k: string; n?: string; a: [string, string]; at: number };
+/** Ropes this device created (copied or played from the creator): k key, n name, a both actors' names
+    (of the first rope, for a match), m how many ropes when it's a match. */
+export type Made = { k: string; n?: string; a: [string, string]; at: number; m?: number };
 export const loadMade = () => get<Made[]>("made", []);
 export const addMade = (m: Made) => set("made", [m, ...loadMade().filter((x) => x.k !== m.k)].slice(0, 30));
 
@@ -84,6 +86,26 @@ export function playedCustom(): RopeGame[] {
     /* storage blocked */
   }
   return out.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+}
+
+/** Matches are kept per link too, finished or not: a match can't be replayed for a better total. */
+export const loadMatch = (key: string) => get<Match | null>("match:" + key, null);
+export const saveMatch = (m: Match) => set("match:" + m.key, m);
+
+/** Matches played on this device, most recent first. */
+export function playedMatches(): Match[] {
+  const out: Match[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(PREFIX + "match:")) continue;
+      const m = get<Match | null>(k.slice(PREFIX.length), null);
+      if (m?.kind === "match") out.push(m);
+    }
+  } catch {
+    /* storage blocked */
+  }
+  return out.sort((a, b) => b.startedAt - a.startedAt);
 }
 
 export const seenHelp = () => get("seenHelp", false);
