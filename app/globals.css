@@ -113,6 +113,8 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .opt .l { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .opt .thumb { width: 30px; height: 45px; padding: 0; border-radius: 2px; }
 .opt .thumb b, .opt .thumb i { display: none; }
+.who .thumb { width: 34px; height: 51px; padding: 0; border-radius: 3px; flex: none; }
+.who .thumb b, .who .thumb i { display: none; }
 .opt em { font: 400 13px var(--sans); color: var(--dim); font-style: normal; }
 .opt:hover, .opt:focus-visible { color: var(--b); outline: 0; }
 .opt.x { color: var(--dim); text-decoration: line-through; cursor: default; }

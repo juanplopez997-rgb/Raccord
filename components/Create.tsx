@@ -1,37 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { loadExtra, people, searchActors, type Person } from "@/lib/catalog";
-import { ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
+import { loadExtra, type Person } from "@/lib/catalog";
+import { NAME_MAX, ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
 import { shortestPath } from "@/lib/game";
 import { useT } from "@/lib/i18n";
+import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { Avatar } from "./ui";
-
-type Found = Person & { known?: string | null };
 
 /** Search box for one end of the rope: catalog actors instantly, TMDB's merged in when they arrive. */
 function ActorPicker({ label, value, onPick }: { label: string; value: Person | null; onPick: (p: Person | null) => void }) {
   const { t } = useT();
   const [query, setQuery] = useState("");
-  const [live, setLive] = useState<{ q: string; results: Found[] } | null>(null);
-
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) return setLive(null);
-    const ctl = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const r = await fetch(`/api/people?q=${encodeURIComponent(q)}`, { signal: ctl.signal });
-        if (!r.ok) throw new Error(String(r.status));
-        setLive({ q, ...((await r.json()) as { results: Found[] }) });
-      } catch {
-        if (!ctl.signal.aborted) setLive(null);
-      }
-    }, 220);
-    return () => {
-      clearTimeout(timer);
-      ctl.abort();
-    };
-  }, [query]);
+  const results = useActorSearch(query);
 
   if (value)
     return (
@@ -44,10 +24,6 @@ function ActorPicker({ label, value, onPick }: { label: string; value: Person | 
         </div>
       </div>
     );
-
-  const local: Found[] = searchActors(query);
-  const seen = new Set(local.map((p) => p.id));
-  const results = [...local, ...(live && live.q === query.trim() ? live.results.filter((p) => !seen.has(p.id)) : [])].slice(0, 8);
 
   return (
     <div className="pick">
@@ -77,19 +53,13 @@ function ActorPicker({ label, value, onPick }: { label: string; value: Person | 
   );
 
   function choose(p: Found) {
-    if (!people.has(p.id)) people.set(p.id, { id: p.id, name: p.name, photo: p.photo });
+    know(p);
     setQuery("");
     onPick(p);
   }
 }
 
-/** Avatar for someone who may not be in the catalog yet. */
-function Face({ p }: { p: Person }) {
-  if (!people.has(p.id)) people.set(p.id, { id: p.id, name: p.name, photo: p.photo });
-  return <Avatar id={p.id} small />;
-}
-
-type Props = { onPlay: (a: number, b: number, noHints: boolean) => void };
+type Props = { onPlay: (a: number, b: number, noHints: boolean, name: string) => void };
 
 export default function Create({ onPlay }: Props) {
   const { t } = useT();
@@ -98,6 +68,7 @@ export default function Create({ onPlay }: Props) {
   const [best, setBest] = useState<number | null | undefined>(undefined); // undefined: checking, null: no path
   const [copied, setCopied] = useState(false);
   const [noHints, setNoHints] = useState(false);
+  const [name, setName] = useState("");
   const [, setExtraReady] = useState(false);
 
   // Argentine cinema (full casts) loads in the background, so its actors show up in the search too.
@@ -119,7 +90,7 @@ export default function Create({ onPlay }: Props) {
   }, [from, to]);
 
   const ready = from && to && from.id !== to.id;
-  const link = ready ? ropeLink(location.origin, ropeKey(from.id, to.id, noHints)) : "";
+  const link = ready ? ropeLink(location.origin, ropeKey(from.id, to.id, noHints), name) : "";
 
   const copy = async () => {
     try {
@@ -145,6 +116,16 @@ export default function Create({ onPlay }: Props) {
         <div className="sec pt4">
           <p className="cap1">{best === undefined ? t.checkingPath : best === null ? t.noPathYet : t.shortestIs(best)}</p>
           {best === 1 && <p className="cap1 warn">{t.tooEasy}</p>}
+          <label className="pick">
+            <small>{t.ropeName}</small>
+            <input
+              value={name}
+              maxLength={NAME_MAX}
+              onChange={(e) => { setName(e.target.value); setCopied(false); }}
+              placeholder={t.ropeNameHint}
+              autoComplete="off"
+            />
+          </label>
           <label className="toggle">
             <input type="checkbox" checked={noHints} onChange={(e) => { setNoHints(e.target.checked); setCopied(false); }} />
             <span><b>{t.noHints}</b>{t.noHintsHelp}</span>
@@ -152,7 +133,7 @@ export default function Create({ onPlay }: Props) {
           <input className="link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t.copyLink} />
           <div className="tools">
             <button className="btn" onClick={copy}>{copied ? `${t.linkCopied} ✓` : t.copyLink}</button>
-            <button className="btn g" onClick={() => onPlay(from.id, to.id, noHints)}>{t.playIt}</button>
+            <button className="btn g" onClick={() => onPlay(from.id, to.id, noHints, name)}>{t.playIt}</button>
           </div>
         </div>
       )}

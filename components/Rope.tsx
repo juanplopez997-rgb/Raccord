@@ -1,7 +1,8 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
-import { ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { MAX_HINTS, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
 import Result from "./Result";
@@ -138,6 +139,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<Peek | null>(null);
   const [castQuery, setCastQuery] = useState("");
+  const [actorQuery, setActorQuery] = useState("");
   const [fullCast, setFullCast] = useState(false);
   const [quitting, setQuitting] = useState(false);
   const stage = useRef<HTMLDivElement>(null);
@@ -151,6 +153,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   useEffect(() => {
     setPeek(null);
     setCastQuery("");
+    setActorQuery("");
     setFullCast(false);
     setQuitting(false);
     const el = chain.current;
@@ -223,18 +226,26 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
     onChange(ropePickMovie(g, m.id));
   };
 
+  // Suggestions come from every actor we know, not from this film's cast: naming who was in it is the game.
   const seen = new Set([g.start, ...g.chain.map((s) => s.to)]);
+  const actorResults = useActorSearch(g.movie !== null ? actorQuery : "", seen, 6);
+  const jump = (p: Found) => {
+    know(p);
+    setActorQuery("");
+    onChange(ropePickActor(g, p.id));
+  };
   const cast = g.movie !== null ? movieById.get(g.movie)!.cast.filter((a) => !seen.has(a) && moviesByActor.has(a)) : [];
   const cq = norm(castQuery);
   const hintHere = g.hint && g.hint.at === g.cur && g.movie === null ? g.hint : null;
   const hintActor = g.hint && g.hint.at === g.cur && g.hint.movie === g.movie ? g.hint.actor : undefined;
+  const castOpen = !!(g.hint && g.hint.at === g.cur && g.hint.movie === g.movie && g.hint.cast);
   const listed = cq ? cast.filter((a) => norm(personName(a)).includes(cq)) : fullCast ? cast : cast.slice(0, CAST_PREVIEW);
   // the hinted actor is always listed, first, even if billed far down
   const shownCast = hintActor !== undefined && !cq ? [hintActor, ...listed.filter((a) => a !== hintActor)] : listed;
   const hintSpent = g.movie === null ? hintHere?.actor !== undefined : hintActor !== undefined;
   const hintButton = g.noHints ? null : (
-    <button className="btn g sm" disabled={g.hints >= 2 || hintSpent} onClick={() => onChange(ropeHint(g))}>
-      {t.hint} · {2 - g.hints}
+    <button className="btn g sm" disabled={g.hints >= MAX_HINTS || hintSpent} onClick={() => onChange(ropeHint(g))}>
+      {g.movie !== null && !castOpen && hintActor === undefined ? t.showCast : t.hint} · {MAX_HINTS - g.hints}
     </button>
   );
   const skip = g.daily || g.custom ? (
@@ -251,7 +262,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? (g.noHints ? `${t.customRope} · ${t.noHints}` : t.customRope) : t.freePlay}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : t.freePlay}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
@@ -363,6 +374,42 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
 
       {play && g.movie !== null && (
         <div className="sec pt4">
+          <div className="who">
+            <Poster movie={movieById.get(g.movie)!} className="thumb" />
+            <div><small>{t.inFilm}</small><b>{movieById.get(g.movie)!.title}</b></div>
+          </div>
+          <input
+            id="actor-q"
+            autoFocus
+            value={actorQuery}
+            onChange={(e) => setActorQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && actorResults[0] && jump(actorResults[0])}
+            placeholder={t.nameActor}
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            aria-label={t.nameActor}
+          />
+          <div className="opts">
+            {actorQuery.trim().length >= 2 && !actorResults.length && <p className="empty-msg">{t.noActors}</p>}
+            {actorResults.map((p) => (
+              <button key={p.id} className="opt" onClick={() => jump(p)}>
+                <span className="l"><Face p={p} />{p.name}</span>
+              </button>
+            ))}
+          </div>
+          <p className={`msg${g.wrong ? " shake" : ""}`} key={`a-${g.wrong}-${JSON.stringify(g.msg)}`}>{t.msg(g.msg)}</p>
+          {hintActor !== undefined && <p className="hint">{t.hintJump(personName(hintActor))}</p>}
+          <div className="tools">
+            {hintButton}
+            <button className="btn g sm" onClick={() => onChange(ropeUndo(g))}>{t.changeFilm}</button>
+            {skip}
+          </div>
+        </div>
+      )}
+
+      {play && g.movie !== null && castOpen && (
+        <div className="sec pt4">
           <div className="h">{t.cast} <b>{movieById.get(g.movie)!.title}</b></div>
           {cast.length > CAST_PREVIEW && (
             <input
@@ -389,13 +436,6 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
           {!castQuery && !fullCast && cast.length > CAST_PREVIEW && (
             <button className="more" onClick={() => setFullCast(true)}>{t.fullCast(cast.length)}</button>
           )}
-          <p className="msg">{t.msg(g.msg)}</p>
-          {hintActor !== undefined && <p className="hint">{t.hintJump(personName(hintActor))}</p>}
-          <div className="tools">
-            {hintButton}
-            <button className="btn g sm" onClick={() => onChange(ropeUndo(g))}>{t.changeFilm}</button>
-            {skip}
-          </div>
         </div>
       )}
 

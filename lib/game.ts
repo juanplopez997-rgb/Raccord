@@ -1,4 +1,5 @@
 import { baseGraph, dailyDirectors, directedAll, filmographies, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
+import { ropeLink } from "./custom";
 
 /* ---------- dates and seeds ---------- */
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -55,6 +56,8 @@ export type Msg =
   | string
   | { k: "dupFilm" | "noLead" | "noPath" }
   | { k: "notInCast"; actor: number; movie: number }
+  | { k: "notInFilm"; actor: number; movie: number }
+  | { k: "dupActor"; actor: number }
   | { k: "tried"; person: number }
   | { k: "notIt"; person: number; reveal: boolean };
 type Base = { daily: boolean; num: number; lives: number; state: "play" | "win" | "lose"; msg: Msg; saved?: boolean; result?: Result };
@@ -70,7 +73,8 @@ export type RopeGame = Base & {
   movie: number | null;
   wrong: number;
   hints: number;
-  hint: { at: number; movie: number; actor?: number } | null;
+  /** The hint shown at actor `at`: a film to use, then who to jump to. `cast`: the film's cast is shown. */
+  hint: { at: number; movie: number; actor?: number; cast?: boolean } | null;
   /** 0 when no path was found in the catalog (custom ropes between little-known actors). */
   best: number;
   path: Step[];
@@ -78,7 +82,12 @@ export type RopeGame = Base & {
   custom?: string;
   /** Competition rope: hints are off. */
   noHints?: boolean;
+  /** Custom rope: the name its creator gave it, carried in the link (&n=). */
+  name?: string;
 };
+
+/** Hints per rope: show the cast, which film to use, who to jump to. */
+export const MAX_HINTS = 3;
 
 /** Fewest films from actor a to actor b. Hints and custom ropes use everything known by now; new
     puzzles use only the shipped catalog (baseGraph) so the best possible is the same for everyone. */
@@ -120,12 +129,12 @@ export function newRope(daily: boolean): RopeGame {
 }
 
 /** A rope between two actors someone picked. Unlike free play it can't be shuffled, only finished or given up. */
-export function newCustomRope(a: number, b: number, noHints = false): RopeGame {
+export function newCustomRope(a: number, b: number, noHints = false, name = ""): RopeGame {
   const path = shortestPath(a, b) ?? [];
   return {
     kind: "rope", daily: false, num: 0, lives: 3, state: "play", msg: "",
     start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-    best: path.length, path, custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints,
+    best: path.length, path, custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints, ...(name ? { name } : {}),
   };
 }
 
@@ -164,8 +173,14 @@ export function ropePickMovie(g: RopeGame, movieId: number): RopeGame {
   return { ...g, msg: "", movie: movieId };
 }
 
+/** The player names who they jump to; someone who isn't in the film costs a life. */
 export function ropePickActor(g: RopeGame, actorId: number): RopeGame {
   if (g.state !== "play" || g.movie === null) return g;
+  if (actorId === g.start || g.chain.some((s) => s.to === actorId)) return { ...g, msg: { k: "dupActor", actor: actorId } };
+  if (!movieById.get(g.movie)?.cast.includes(actorId)) {
+    const next: RopeGame = { ...g, lives: g.lives - 1, wrong: g.wrong + 1, msg: { k: "notInFilm", actor: actorId, movie: g.movie } };
+    return next.lives < 1 ? finishRope(next, false) : next;
+  }
   return { ...g, chain: [...g.chain, { from: g.cur, movie: g.movie, to: actorId }], cur: actorId, movie: null, msg: "" };
 }
 
@@ -194,16 +209,18 @@ function bestActorIn(g: RopeGame, movieId: number): number | null {
   return best;
 }
 
-/** Two levels: first which film to use from here, then which actor to jump to inside it. */
+/** Picking a film, hints say which film to use, then who to jump to in it. With a film picked,
+    the first hint shows its cast and the next one points at the right actor. */
 export function ropeHint(g: RopeGame): RopeGame {
-  if (g.state !== "play" || g.hints >= 2 || g.noHints) return g;
+  if (g.state !== "play" || g.hints >= MAX_HINTS || g.noHints) return g;
   const here = g.hint && g.hint.at === g.cur ? g.hint : null;
-  // Choosing from a cast: point at the right actor.
   if (g.movie !== null) {
-    if (here?.movie === g.movie && here.actor !== undefined) return g;
+    const forFilm = here?.movie === g.movie ? here : null;
+    if (forFilm?.actor !== undefined) return g;
+    if (!forFilm?.cast) return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: g.movie, cast: true } };
     const a = bestActorIn(g, g.movie);
     if (a === null) return { ...g, msg: { k: "noLead" } };
-    return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: g.movie, actor: a } };
+    return { ...g, msg: "", hints: g.hints + 1, hint: { ...forFilm, actor: a } };
   }
   if (here?.actor !== undefined) return g; // both levels already shown for this step
   if (here) {
@@ -294,11 +311,11 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const r = g.result;
   if (!r) return "";
   const tag =
-    g.kind === "rope" && g.custom ? ` · ${personName(g.start)} → ${personName(g.target)}`
+    g.kind === "rope" && g.custom ? (g.name ? ` · “${g.name}”` : "") + ` · ${personName(g.start)} → ${personName(g.target)}`
     : g.daily ? (lang === "es" ? ` N.º ${g.num}` : ` No. ${g.num}`)
     : lang === "es" ? " · juego libre" : " · free play";
   // A custom rope's result links to the same rope, so friends can play it and compare.
-  const link = g.kind === "rope" && g.custom ? `${url}/?r=${g.custom}` : url;
+  const link = g.kind === "rope" && g.custom ? ropeLink(url, g.custom, g.name) : url;
   const squares =
     g.kind === "rope"
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)

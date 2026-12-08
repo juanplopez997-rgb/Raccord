@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_HOST } from "@/lib/site";
-import { ensurePerson, parseRopeKey, ropeKey } from "@/lib/custom";
+import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
 import { loadCustom, loadDaily, markHelpSeen, recordDaily, saveCustom, saveProgress, seenHelp } from "@/lib/storage";
 import Create from "./Create";
 import Director from "./Director";
@@ -41,7 +41,8 @@ function App() {
   const [loadingRope, setLoadingRope] = useState(false);
 
   /** Opens a custom rope (from a link or the creator), resuming it if this browser already played it. */
-  const playCustom = async (a: number, b: number, noHints = false) => {
+  const playCustom = async (a: number, b: number, noHints = false, rawName = "") => {
+    const name = cleanName(rawName);
     setView("rope");
     setMode((prev) => ({ ...prev, rope: "c" }));
     setLoadingRope(true);
@@ -56,10 +57,10 @@ function App() {
     }
     const key = ropeKey(a, b, noHints);
     const saved = loadCustom(key);
-    const g = saved?.kind === "rope" ? saved : newCustomRope(a, b, noHints);
+    const g = saved?.kind === "rope" ? (name && !saved.name ? { ...saved, name } : saved) : newCustomRope(a, b, noHints, name);
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
     setLoadingRope(false);
-    history.replaceState(null, "", `/?r=${key}`);
+    history.replaceState(null, "", ropeLink("", key, g.name));
     window.scrollTo(0, 0);
   };
 
@@ -67,7 +68,7 @@ function App() {
     const params = new URLSearchParams(location.search);
     if (params.has("r")) {
       const key = parseRopeKey(params.get("r"));
-      if (key) playCustom(...key);
+      if (key) playCustom(...key, params.get("n") ?? "");
       else {
         setView("rope");
         setMode((prev) => ({ ...prev, rope: "c" }));

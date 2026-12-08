@@ -11,7 +11,12 @@ export function parseRopeKey(s: string | null): [number, number, boolean] | null
   return a && b && a !== b ? [a, b, !!m[3]] : null;
 }
 
-export const ropeLink = (origin: string, key: string) => `${origin}/?r=${key}`;
+/** A rope's optional name, as typed by its creator: one line, at most NAME_MAX characters. */
+export const NAME_MAX = 40;
+export const cleanName = (s: string | null | undefined) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+
+export const ropeLink = (origin: string, key: string, name?: string) =>
+  `${origin}/?r=${key}${cleanName(name) ? `&n=${encodeURIComponent(cleanName(name))}` : ""}`;
 
 /** Films per actor whose full cast is fetched: enough to tie local or little-known actors into the catalog. */
 const AROUND = 12;

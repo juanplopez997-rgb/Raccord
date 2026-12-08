@@ -46,7 +46,7 @@ const en = {
   play: "Play",
   // help
   helpHero: "Two games. One new challenge each day.",
-  helpRope: "You get two actors. Name a film the current actor was in, then pick who from its cast you jump to next, until you reach the target. Every wrong film costs a life. Using more films than the minimum, or asking for hints, costs stars. Your weirdness score shows how obscure your picks were.",
+  helpRope: "You get two actors. Name a film the current actor was in, then name who from that film you jump to next, until you reach the target. Every wrong film or actor costs a life. Stuck? A hint shows the film’s cast. Using more films than the minimum, or asking for hints, costs stars. Your weirdness score shows how obscure your picks were.",
   helpDirector: "You see three films by the same director. Every wrong guess or clue reveals another film, up to five, and then the director’s initials. Three misses and you’re out.",
   helpDailyTitle: "Daily & streaks",
   helpDaily: "Each game has one daily challenge, the same for everyone. Win on consecutive days to build a streak. Free play doesn’t count toward your stats.",
@@ -120,6 +120,11 @@ const en = {
   toActor: "To",
   searchActor: "Search an actor",
   noActors: "No actors found",
+  inFilm: "In",
+  nameActor: "Who else was in it?",
+  showCast: "Show cast",
+  ropeName: "Name it (optional)",
+  ropeNameHint: "e.g. Friday night challenge",
   change: "Change",
   swap: "Swap",
   checkingPath: "Looking for the shortest path…",
@@ -156,6 +161,8 @@ const en = {
     switch (m.k) {
       case "dupFilm": return "That film is already in your path.";
       case "notInCast": return `${personName(m.actor)} isn’t in our cast list for ${film(m.movie)}.`;
+      case "notInFilm": return `${personName(m.actor)} isn’t in our cast list for ${film(m.movie)}.`;
+      case "dupActor": return `${personName(m.actor)} is already on your rope.`;
       case "noLead": return "Nobody in this film leads to the target. Change film.";
       case "noPath": return "No path from here without reusing a film. Undo a step.";
       case "tried": return `You already tried ${personName(m.person)}.`;
@@ -200,7 +207,7 @@ const es: Dict = {
   view: "Ver",
   play: "Jugar",
   helpHero: "Dos juegos. Un desafío nuevo cada día.",
-  helpRope: "Te damos dos actores. Nombrá una película en la que actuó el actor actual y elegí a quién de ese elenco saltás, hasta llegar al objetivo. Cada película equivocada te cuesta una vida. Usar más películas que el mínimo, o pedir pistas, te cuesta estrellas. Tu puntaje de rareza muestra qué tan desconocido fue lo que elegiste.",
+  helpRope: "Te damos dos actores. Nombrá una película en la que actuó el actor actual y después nombrá a quién de esa película saltás, hasta llegar al objetivo. Cada película o actor equivocado te cuesta una vida. ¿Trabado? Una pista te muestra el elenco. Usar más películas que el mínimo, o pedir pistas, te cuesta estrellas. Tu puntaje de rareza muestra qué tan desconocido fue lo que elegiste.",
   helpDirector: "Ves tres películas del mismo director. Cada intento fallido o pista revela otra película, hasta cinco, y después las iniciales del director. Con tres errores, perdés.",
   helpDailyTitle: "Diario y rachas",
   helpDaily: "Cada juego tiene un desafío diario, el mismo para todos. Ganá días seguidos para armar una racha. El juego libre no cuenta para tus estadísticas.",
@@ -270,6 +277,11 @@ const es: Dict = {
   toActor: "Hasta",
   searchActor: "Buscá un actor o actriz",
   noActors: "No se encontraron actores",
+  inFilm: "En",
+  nameActor: "¿Quién más actuó?",
+  showCast: "Ver elenco",
+  ropeName: "Ponele nombre (opcional)",
+  ropeNameHint: "ej. Desafío del viernes",
   change: "Cambiar",
   swap: "Invertir",
   checkingPath: "Buscando el camino más corto…",
@@ -304,6 +316,8 @@ const es: Dict = {
     switch (m.k) {
       case "dupFilm": return "Esa película ya está en tu camino.";
       case "notInCast": return `${personName(m.actor)} no figura en el elenco de ${film(m.movie)}.`;
+      case "notInFilm": return `${personName(m.actor)} no figura en el elenco de ${film(m.movie)}.`;
+      case "dupActor": return `${personName(m.actor)} ya está en tu soga.`;
       case "noLead": return "Nadie en esta película lleva al objetivo. Cambiá de película.";
       case "noPath": return "No hay camino desde acá sin repetir una película. Deshacé un paso.";
       case "tried": return `Ya probaste con ${personName(m.person)}.`;
