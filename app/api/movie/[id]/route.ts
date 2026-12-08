@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTmdb, isArchive, isArgentine, isDocumentary, tmdb, toMovie, toPerson, type TmdbMovie, type TmdbPerson } from "@/lib/tmdb-server";
+import { CDN, hasTmdb, isArchive, isArgentine, isDocumentary, tmdb, toMovie, toPerson, type TmdbMovie, type TmdbPerson } from "@/lib/tmdb-server";
 
 const CAST = 200; // effectively the whole cast, so cameos and post-credit scenes count
 
@@ -17,7 +17,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       movie: { ...toMovie(m), ...(isArgentine(m) ? { ar: true } : {}) },
       cast: m.credits.cast.filter((c) => (c.order ?? 99) < CAST && !isArchive(c)).map(toPerson),
       directors: m.credits.crew.filter((c) => c.job === "Director").map(toPerson),
-    });
+    }, CDN);
   } catch {
     return NextResponse.json({ error: "TMDB unavailable" }, { status: 502 });
   }

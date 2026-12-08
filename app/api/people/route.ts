@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTmdb, isArchive, isDocumentary, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
+import { CDN, hasTmdb, isArchive, isDocumentary, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
 
 type Found = TmdbPerson & { known_for_department?: string; known_for?: { title?: string; name?: string }[] };
 
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       .filter((_, i) => ok[i])
       .slice(0, 8)
       .map((p) => ({ ...toPerson(p), known: p.known_for?.find((k) => k.title)?.title ?? null }));
-    return NextResponse.json({ results });
+    return NextResponse.json({ results }, CDN);
   } catch {
     return NextResponse.json({ error: "TMDB unavailable" }, { status: 502 });
   }

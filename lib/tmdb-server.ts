@@ -11,6 +11,10 @@ function credentials() {
 
 export const hasTmdb = () => credentials() !== null;
 
+/** For successful answers: Vercel's edge keeps them a day, so a wave of players searching the same
+    films (say, from a stream) is served from cache instead of running the function each time. */
+export const CDN = { headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800" } };
+
 export async function tmdb<T>(path: string, params: Record<string, string> = {}): Promise<T> {
   const c = credentials();
   if (!c) throw new Error("TMDB credentials missing");

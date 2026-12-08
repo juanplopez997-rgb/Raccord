@@ -339,12 +339,16 @@ const Ctx = createContext<{ lang: Lang; t: Dict; setLang: (l: Lang) => void }>({
 
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
+  // A choice made with the EN / ES switch wins; otherwise the phone's or browser's language decides.
   useEffect(() => {
+    let saved: string | null = null;
     try {
-      if (localStorage.getItem(KEY) === "es") setLangState("es");
+      saved = localStorage.getItem(KEY);
     } catch {
-      /* storage blocked: stay in English */
+      /* storage blocked: go by the device */
     }
+    const device = (navigator.languages?.[0] ?? navigator.language ?? "").toLowerCase();
+    if (saved === "es" || (saved !== "en" && device.startsWith("es"))) setLangState("es");
   }, []);
   useEffect(() => {
     document.documentElement.lang = lang;

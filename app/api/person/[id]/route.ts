@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTmdb, isArchive, isDocumentary, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
+import { CDN, hasTmdb, isArchive, isDocumentary, tmdb, toPerson, type TmdbPerson } from "@/lib/tmdb-server";
 
 // GET /api/person/3084 → the actor and the ids of the films they acted in, best known first
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ person: toPerson(p), films: [...new Map(p.movie_credits.cast.filter((m) => !isArchive(m) && !isDocumentary(m)).map((m) => [m.id, m.vote_count ?? 0])).entries()]
         .sort((a, b) => b[1] - a[1])
         .map(([id]) => id),
-    });
+    }, CDN);
   } catch {
     return NextResponse.json({ error: "TMDB unavailable" }, { status: 502 });
   }
