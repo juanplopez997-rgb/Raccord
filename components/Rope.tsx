@@ -243,7 +243,9 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   const jump = (p: Found) => {
     know(p);
     setActorQuery("");
-    onChange(ropePickActor(g, p.id));
+    // search can offer a namesake (two "Nick Nolte"s): naming the right person counts, whichever one was tapped
+    const namesake = cast.includes(p.id) ? undefined : cast.find((a) => norm(personName(a)) === norm(p.name));
+    onChange(ropePickActor(g, namesake ?? p.id));
   };
   const cast = g.movie !== null ? movieById.get(g.movie)!.cast.filter((a) => !seen.has(a) && moviesByActor.has(a)) : [];
   const cq = norm(castQuery);
