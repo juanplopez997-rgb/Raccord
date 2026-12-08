@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
@@ -44,6 +44,8 @@ function App() {
   // Free play of Rope from all films, or only from Argentine cinema (remembered on this device)
   const [arScope, setArScope] = useState(false);
   const [prefill, setPrefill] = useState(""); // the rope name the creator starts with (a rematch)
+  // The free rope of the scope you switched away from: switching back resumes it if it isn't finished.
+  const parked = useRef<{ all?: RopeGame; ar?: RopeGame }>({});
 
   /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
       so each link is played once; from the creator (`fresh`) it always starts over. */
@@ -128,7 +130,12 @@ function App() {
       const slot = { ...slots[id] } as { d?: Game; f?: Game };
       if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
       const wrongScope = id === "rope" && !!slot.f && !!(slot.f as RopeGame).ar !== ar;
-      if (m === "n" || (m === "f" && (!slot.f || wrongScope))) slot.f = id === "rope" ? newRope(false, ar) : make(id, false, slot.f);
+      if (m === "f" && wrongScope) {
+        const cur = slot.f as RopeGame;
+        parked.current[cur.ar ? "ar" : "all"] = cur;
+        const back = parked.current[ar ? "ar" : "all"];
+        slot.f = back?.state === "play" ? back : newRope(false, ar);
+      } else if (m === "n" || (m === "f" && !slot.f)) slot.f = id === "rope" ? newRope(false, ar) : make(id, false, slot.f);
       setSlots((prev) => ({ ...prev, [id]: slot }) as Slots);
       setMode((prev) => ({ ...prev, [id]: m === "d" ? "d" : "f" }));
       setError("");
@@ -161,7 +168,7 @@ function App() {
     } catch {
       /* storage blocked: the choice lasts this visit */
     }
-    open("rope", "n", ar);
+    open("rope", "f", ar);
   };
 
   /** Leaves the current custom rope and goes back to the creator. */
