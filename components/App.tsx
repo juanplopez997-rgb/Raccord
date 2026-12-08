@@ -40,8 +40,9 @@ function App() {
   const [error, setError] = useState("");
   const [loadingRope, setLoadingRope] = useState(false);
 
-  /** Opens a custom rope (from a link or the creator), resuming it if this browser already played it. */
-  const playCustom = async (a: number, b: number, noHints = false, rawName = "") => {
+  /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
+      so each link is played once; from the creator (`fresh`) it always starts over. */
+  const playCustom = async (a: number, b: number, noHints = false, rawName = "", fresh = false) => {
     const name = cleanName(rawName);
     setView("rope");
     setMode((prev) => ({ ...prev, rope: "c" }));
@@ -56,8 +57,9 @@ function App() {
       return;
     }
     const key = ropeKey(a, b, noHints);
-    const saved = loadCustom(key);
+    const saved = fresh ? null : loadCustom(key);
     const g = saved?.kind === "rope" ? (name && !saved.name ? { ...saved, name } : saved) : newCustomRope(a, b, noHints, name);
+    if (fresh) saveCustom(g); // replaces this browser's earlier game of the same rope
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
     setLoadingRope(false);
     history.replaceState(null, "", ropeLink("", key, g.name));
@@ -186,7 +188,7 @@ function App() {
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
         {view === "rope" && mode.rope === "c" && loadingRope && <p className="note">{t.loadingRope}</p>}
-        {view === "rope" && mode.rope === "c" && !game && !loadingRope && <Create onPlay={playCustom} />}
+        {view === "rope" && mode.rope === "c" && !game && !loadingRope && <Create onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)} />}
         {game?.kind === "rope" && !loadingRope && (
           <Rope
             g={game}
