@@ -66,7 +66,8 @@ export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, plac
   const row = (x: Entry, place: number) => (
     <li key={x.e} className={x.me ? "me" : ""}>
       <span className="p">{place}</span>
-      <b>{x.n}</b>
+      {/* films already count each hint; the tag says how many of them were hints */}
+      <span className="nm"><b>{x.n}</b>{x.h > 0 && <i>{t.plusHints(x.h)}</i>}</span>
       <span>{x.f}</span>
       <span>{x.w}</span>
       <span>{clock(x.t)}</span>

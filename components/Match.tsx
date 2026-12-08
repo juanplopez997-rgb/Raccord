@@ -38,7 +38,11 @@ export function MatchResult({ m, note, onShare, onAgain, onChange }: Props) {
               <span className="p">{i + 1}</span>
               <span>
                 <b>{names[i][0]} → {names[i][1]}</b>
-                {g.state !== "win" && <small>{t.penaltyShort(g.best || PENALTY)}</small>}
+                {g.state !== "win" ? (
+                  <small>{t.penaltyShort(g.best || PENALTY, g.hints)}</small>
+                ) : g.hints > 0 ? (
+                  <small>{t.filmsHints(g.chain.length, g.hints)}</small>
+                ) : null}
               </span>
               <span className="f">{g.state === "win" ? "" : "✕ "}{ropeScore(g)}</span>
             </li>
@@ -53,7 +57,7 @@ export function MatchResult({ m, note, onShare, onAgain, onChange }: Props) {
         rk={m.key}
         score={{ films: tot.films, weird: tot.weird, ms: tot.ms, hints: tot.hints }}
         ranked={!!m.ranked}
-        tiebreak={t.matchTiebreak}
+        tiebreak={m.noHints ? t.matchTiebreak : `${t.matchTiebreak} ${t.hintRule}`}
         place={m.place}
         onPlace={(r, total) => onChange({ ...m, ranked: true, place: [r, total] })}
       />

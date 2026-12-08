@@ -133,6 +133,8 @@ export const fits = (g: RopeGame, actor: number) => !g.only || genderOf(actor) =
 
 /** Hints per rope: show the cast, which film to use, who to jump to. */
 export const MAX_HINTS = 3;
+/** The films a won custom rope counts in its ranking: each hint adds one, so asking never pays off there. */
+export const rankedFilms = (g: RopeGame) => g.chain.length + g.hints;
 
 /** Fewest films from actor a to actor b. Hints and custom ropes use everything known by now; new
     puzzles use only the shipped catalog (baseGraph) so the best possible is the same for everyone. */
@@ -389,7 +391,7 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
       ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong)
       : "🟥".repeat(g.wrong) + "💡".repeat(g.hints) + (win ? "🟩" : "");
   // After them, a won rope's tier; a custom rope first adds films and time, which its ranking compares.
-  const n = custom ? custom.chain.length : 0;
+  const n = custom ? rankedFilms(custom) : 0;
   const extra = win
     ? [
         custom ? `${n} ${es ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"}` : "",

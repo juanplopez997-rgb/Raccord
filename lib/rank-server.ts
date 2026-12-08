@@ -23,7 +23,7 @@ export async function redis(cmds: (string | number)[][]): Promise<unknown[]> {
   });
 }
 
-/** n: nickname, f: films, w: weirdness, t: ms, h: hints, e: entry id */
+/** n: nickname, f: films (each hint already counted as one), w: weirdness, t: ms, h: hints, e: entry id */
 export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string };
 
 /** A rope's key, or a match's (several ropes joined by dots: see lib/match). */
@@ -46,7 +46,7 @@ export function toEntry(b: Record<string, unknown>, match = false): Entry | null
   const f = Number(b.films), w = Number(b.weird), t = Number(b.ms), h = Number(b.hints ?? 0);
   const int = (v: number, lo: number, hi: number) => Number.isInteger(v) && v >= lo && v <= hi;
   const ropes = match ? 10 : 1;
-  if (!n || !int(f, 1, 40 * ropes) || !int(w, 0, 100) || !int(t, 0, 365 * 864e5) || !int(h, 0, 3 * ropes)) return null;
+  if (!n || !int(f, 1, 43 * ropes) || !int(w, 0, 100) || !int(t, 0, 365 * 864e5) || !int(h, 0, 3 * ropes)) return null;
   return { n, f, w, t, h, e: crypto.randomUUID().slice(0, 8) };
 }
 

@@ -408,6 +408,8 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .lb li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px 46px 42px; gap: 6px; align-items: baseline; padding: 9px 2px; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); font-variant-numeric: tabular-nums; }
 .lb li > span:not(.p) { text-align: right; }
 .lb li b { color: #fff; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb li > .nm { display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+.lb .nm i { flex: none; font-style: normal; font-size: 11px; color: var(--o); }
 .lb .p { color: var(--dim); }
 .lb li.hd { font-size: 11px; color: var(--dim); padding-top: 0; }
 .lb li.me { background: rgba(0,224,84,.08); }

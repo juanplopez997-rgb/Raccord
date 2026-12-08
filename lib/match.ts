@@ -1,6 +1,6 @@
 // A match ("partida"): several custom ropes behind one link (?p=<a>-<b>.<c>-<d>...[.0], ".0" meaning no
 // hints, plus &n=<name>). Players go through them in order; the fewest films in total wins. Losing a rope
-// adds a penalty, its shortest path + 3 films, and the match goes on. Like custom ropes, nothing is stored
+// adds a penalty, its shortest path + 3 films, and the match goes on. Each hint counts as one more film. Like custom ropes, nothing is stored
 // on a server but the ranking: the link is the match.
 import { personName } from "./catalog";
 import { cleanName } from "./custom";
@@ -59,8 +59,8 @@ export function matchRope(m: Match, i: number): RopeGame {
   return { ...g, match: [i, m.pairs.length] };
 }
 
-/** What a rope adds to the match: its films if won, its shortest path + 3 if lost. */
-export const ropeScore = (g: RopeGame) => (g.state === "win" ? g.chain.length : (g.best || PENALTY) + PENALTY);
+/** What a rope adds to the match: its films if won, its shortest path + 3 if lost; each hint adds one more. */
+export const ropeScore = (g: RopeGame) => (g.state === "win" ? g.chain.length : (g.best || PENALTY) + PENALTY) + g.hints;
 /** How long a finished rope took. */
 const ropeMs = (g: RopeGame) => g.result?.ms ?? Math.max(0, (g.result?.at ?? Date.now()) - (g.startedAt ?? Date.now()));
 
@@ -85,7 +85,9 @@ export function matchShareText(m: Match, lang: "en" | "es", url: string): string
   const n = m.pairs.length;
   const ropes = es ? `${n} sogas` : `${n} ropes`;
   const head = m.name ? `Raccord · ${m.name} (${ropes})` : es ? `Raccord · Partida de ${ropes}` : `Raccord · Match of ${ropes}`;
-  const squares = m.ropes.map((g) => (g.state === "win" ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") : "✕")).join(" ");
+  const squares = m.ropes
+    .map((g) => (g.state === "win" ? g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") : "✕") + "💡".repeat(g.hints))
+    .join(" ");
   const t = matchTotals(m);
   const films = `${t.films} ${es ? (t.films === 1 ? "película" : "películas") : t.films === 1 ? "film" : "films"}`;
   const place = m.place && m.place[1] > 1 ? (es ? `Voy ${m.place[0]}.º de ${m.place[1]}. ` : `I'm #${m.place[0]} of ${m.place[1]}. `) : "";

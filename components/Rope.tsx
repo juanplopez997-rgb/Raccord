@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
-import { MAX_HINTS, clock, fits, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { MAX_HINTS, clock, fits, rankedFilms, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
 import { PENALTY, ropeScore } from "@/lib/match";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
@@ -261,7 +261,9 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Pr
   const hintSpent = g.movie === null ? hintHere?.actor !== undefined : hintActor !== undefined;
   const hintButton = g.noHints ? null : (
     <button className="btn g sm" disabled={g.hints >= MAX_HINTS || hintSpent} onClick={() => onChange(ropeHint(g))}>
-      {g.movie !== null && !castOpen && hintActor === undefined ? t.showCast : t.hint} · {MAX_HINTS - g.hints}
+      {g.movie !== null && !castOpen && hintActor === undefined ? t.showCast : t.hint}
+      {/* where a ranking counts films, say what a hint costs there */}
+      {g.custom || g.match ? ` (${t.hintCost})` : ""}{" · "}{MAX_HINTS - g.hints}
     </button>
   );
   const skip = g.daily || g.custom || g.match ? (
@@ -477,9 +479,10 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Pr
                     {g.result?.ms !== undefined && <span className="time">{clock(g.result.ms)}</span>}
                   </>
                 ) : (
-                  <span className="pen">{t.penalty(g.best || PENALTY, ropeScore(g))}</span>
+                  <span className="pen">{t.penalty(g.best || PENALTY, ropeScore(g), g.hints)}</span>
                 )}
               </p>
+              {won && g.hints > 0 && <p className="line"><span className="pen">{t.hintsTotal(g.hints, ropeScore(g))}</span></p>}
               <div className="tools">
                 <button className="btn" onClick={onNext}>{g.match[0] + 1 < g.match[1] ? t.nextRope : t.seeResult}</button>
               </div>
@@ -500,10 +503,10 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Pr
             <Board
               rk={g.custom}
               // games finished before rankings existed have no time, so they can't be ranked fairly
-              score={won && g.result?.ms !== undefined ? { films: n, weird: g.result.weird ?? 0, ms: g.result.ms, hints: g.hints } : null}
+              score={won && g.result?.ms !== undefined ? { films: rankedFilms(g), weird: g.result.weird ?? 0, ms: g.result.ms, hints: g.hints } : null}
               ranked={!!g.ranked}
               lost={!won}
-              tiebreak={t.tiebreakShort}
+              tiebreak={g.noHints ? t.tiebreakShort : `${t.tiebreakShort} ${t.hintRule}`}
               place={g.place}
               onPlace={(r, total) => onChange({ ...g, ranked: true, place: [r, total] })}
             />
