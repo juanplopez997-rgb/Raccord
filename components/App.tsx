@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type RopeGame } from "@/lib/game";
+import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type Only, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
@@ -22,6 +22,9 @@ const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
 /** Marker for the "bad rope link" note, worded at render time (the language may load after the link is read). */
 const BAD_ROPE = "bad-rope";
 const SCOPE_KEY = "dissolve:ropeScope";
+const ONLY_KEY = "dissolve:ropeOnly";
+/** Where a free rope is set aside while you play another mode: film scope plus who can link. */
+const modeKey = (ar: boolean | undefined, only: Only | 0 | undefined) => `${ar ? "ar" : "all"}${only || ""}`;
 
 export default function Root() {
   return (
@@ -44,8 +47,10 @@ function App() {
   // Free play of Rope from all films, or only from Argentine cinema (remembered on this device)
   const [arScope, setArScope] = useState(false);
   const [prefill, setPrefill] = useState(""); // the rope name the creator starts with (a rematch)
-  // The free rope of the scope you switched away from: switching back resumes it if it isn't finished.
-  const parked = useRef<{ all?: RopeGame; ar?: RopeGame }>({});
+  // Free play through everyone, actresses only (1) or actors only (2) (remembered on this device)
+  const [only, setOnly] = useState<Only | 0>(0);
+  // The free rope of each mode you switched away from: switching back resumes it if it isn't finished.
+  const parked = useRef<Record<string, RopeGame>>({});
 
   /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
       so each link is played once; from the creator (`fresh`) it always starts over. */
@@ -90,6 +95,8 @@ function App() {
     }
     try {
       if (localStorage.getItem(SCOPE_KEY) === "ar") setArScope(true);
+      const o = Number(localStorage.getItem(ONLY_KEY));
+      if (o === 1 || o === 2) setOnly(o);
     } catch {
       /* storage blocked */
     }
@@ -107,7 +114,7 @@ function App() {
     window.scrollTo(0, 0);
   };
 
-  const open = (id: GameId, m: Mode | "n", ar = arScope, retried = false) => {
+  const open = (id: GameId, m: Mode | "n", ar = arScope, retried = false, o = only) => {
     if (m === "c") {
       setMode((prev) => ({ ...prev, [id]: "c" }));
       setError("");
@@ -122,20 +129,20 @@ function App() {
       go(id);
       loadExtra().then(() => {
         setLoadingRope(false);
-        open(id, m, ar, true);
+        open(id, m, ar, true, o);
       });
       return;
     }
     try {
       const slot = { ...slots[id] } as { d?: Game; f?: Game };
       if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
-      const wrongScope = id === "rope" && !!slot.f && !!(slot.f as RopeGame).ar !== ar;
-      if (m === "f" && wrongScope) {
-        const cur = slot.f as RopeGame;
-        parked.current[cur.ar ? "ar" : "all"] = cur;
-        const back = parked.current[ar ? "ar" : "all"];
-        slot.f = back?.state === "play" ? back : newRope(false, ar);
-      } else if (m === "n" || (m === "f" && !slot.f)) slot.f = id === "rope" ? newRope(false, ar) : make(id, false, slot.f);
+      const cur = id === "rope" ? (slot.f as RopeGame | undefined) : undefined;
+      const wrongMode = !!cur && modeKey(cur.ar, cur.only) !== modeKey(ar, o);
+      if (m === "f" && cur && wrongMode) {
+        parked.current[modeKey(cur.ar, cur.only)] = cur;
+        const back = parked.current[modeKey(ar, o)];
+        slot.f = back?.state === "play" ? back : newRope(false, ar, o || undefined);
+      } else if (m === "n" || (m === "f" && !slot.f)) slot.f = id === "rope" ? newRope(false, ar, o || undefined) : make(id, false, slot.f);
       setSlots((prev) => ({ ...prev, [id]: slot }) as Slots);
       setMode((prev) => ({ ...prev, [id]: m === "d" ? "d" : "f" }));
       setError("");
@@ -169,6 +176,17 @@ function App() {
       /* storage blocked: the choice lasts this visit */
     }
     open("rope", "f", ar);
+  };
+
+  const pickOnly = (o: Only | 0) => {
+    if (o === only) return;
+    setOnly(o);
+    try {
+      localStorage.setItem(ONLY_KEY, String(o));
+    } catch {
+      /* storage blocked: the choice lasts this visit */
+    }
+    open("rope", "f", arScope, false, o);
   };
 
   /** Leaves the current custom rope and goes back to the creator. */
@@ -236,6 +254,13 @@ function App() {
           <div className="scope" role="group" aria-label={t.freePlay}>
             {([[false, t.allFilms], [true, t.argentineCinema]] as const).map(([ar, label]) => (
               <button key={label} className={arScope === ar ? "on" : ""} onClick={() => pickScope(ar)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {view === "rope" && mode.rope === "f" && (
+          <div className="scope sub" role="group" aria-label={t.freePlay}>
+            {([[0, t.everyone], [2, t.actorsOnly], [1, t.actressesOnly]] as const).map(([o, label]) => (
+              <button key={label} className={only === o ? "on" : ""} onClick={() => pickOnly(o)}>{label}</button>
             ))}
           </div>
         )}

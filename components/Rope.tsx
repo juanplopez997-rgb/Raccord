@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
-import { MAX_HINTS, clock, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { MAX_HINTS, clock, fits, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
@@ -223,7 +223,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
     setBusy(true);
     setQuery("");
     try {
-      const r = await fetch(`/api/movie/${m.id}`);
+      const r = await fetch(`/api/movie/${m.id}?v=2`);
       if (!r.ok) throw new Error(String(r.status));
       registerFilm((await r.json()) as LiveFilm);
     } catch {
@@ -247,7 +247,8 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
     const namesake = cast.includes(p.id) ? undefined : cast.find((a) => norm(personName(a)) === norm(p.name));
     onChange(ropePickActor(g, namesake ?? p.id));
   };
-  const cast = g.movie !== null ? movieById.get(g.movie)!.cast.filter((a) => !seen.has(a) && moviesByActor.has(a)) : [];
+  // in a one-gender rope the cast list only offers who can be a link
+  const cast = g.movie !== null ? movieById.get(g.movie)!.cast.filter((a) => !seen.has(a) && moviesByActor.has(a) && fits(g, a)) : [];
   const cq = norm(castQuery);
   const hintHere = g.hint && g.hint.at === g.cur && g.movie === null ? g.hint : null;
   const hintActor = g.hint && g.hint.at === g.cur && g.hint.movie === g.movie ? g.hint.actor : undefined;
@@ -275,7 +276,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
   return (
     <>
       <div className="sec stage" ref={stage}>
-        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : g.ar ? `${t.freePlay} · ${t.argentineCinema}` : t.freePlay}{g.custom && play && g.startedAt ? <Clock from={g.startedAt} /> : null}<Lives n={g.lives} /></div>
+        <div className="h">{g.daily ? t.dailyNo(g.num) : g.custom ? [g.name || t.customRope, g.noHints ? t.noHints : ""].filter(Boolean).join(" · ") : [t.freePlay, g.ar ? t.argentineCinema : "", g.only === 1 ? t.actressesOnly : g.only === 2 ? t.actorsOnly : ""].filter(Boolean).join(" · ")}{g.custom && play && g.startedAt ? <Clock from={g.startedAt} /> : null}<Lives n={g.lives} /></div>
 
         <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />

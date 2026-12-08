@@ -12,7 +12,8 @@ export type Movie = {
   /** Argentine production: its weirdness is measured against Argentine cinema. */
   ar?: boolean;
 };
-export type Person = { id: number; name: string; photo: string | null };
+/** g: TMDB gender, 1 female / 2 male (unknown otherwise): for the actresses-only and actors-only ropes. */
+export type Person = { id: number; name: string; photo: string | null; g?: 1 | 2 };
 type Catalog = { source: "sample" | "tmdb"; generatedAt: string; movies: Movie[]; people: Person[] };
 
 const data = raw as Catalog;
@@ -22,6 +23,7 @@ export const movies = data.movies;
 export const movieById = new Map(movies.map((m) => [m.id, m]));
 export const people = new Map(data.people.map((p) => [p.id, p]));
 export const personName = (id: number) => people.get(id)?.name ?? "Unknown";
+export const genderOf = (id: number) => people.get(id)?.g;
 
 const IMG = "https://image.tmdb.org/t/p/";
 export const posterUrl = (path: string | null, size = "w342") => (path ? IMG + size + path : null);
@@ -53,6 +55,21 @@ export type Graph = { films: Pick<Map<number, number[]>, "get" | "has">; cast: P
     The list is frozen in data/rope-pool.json, so cleaning or growing the catalog never changes the
     dailies (an actor dropped from the catalog would just never form a puzzle). */
 export const ropePool: number[] = pool;
+
+/** Actresses-only free play: the frozen pool above is mostly men (39 women of 200), so actresses get
+    their own: the 80 in 3+ films whose films are most voted. Free play only, so it may change freely. */
+export const actressPool: number[] = (() => {
+  const films = new Map<number, number>(), votes = new Map<number, number>();
+  for (const m of data.movies)
+    for (const a of m.cast) {
+      films.set(a, (films.get(a) ?? 0) + 1);
+      votes.set(a, (votes.get(a) ?? 0) + m.pop);
+    }
+  return [...films].filter(([a, n]) => n >= 3 && people.get(a)?.g === 1)
+    .sort((x, y) => votes.get(y[0])! - votes.get(x[0])!)
+    .slice(0, 80)
+    .map(([a]) => a);
+})();
 
 /* ---------- Director: filmographies ---------- */
 export type Filmography = { director: number; films: Movie[] };
@@ -169,7 +186,11 @@ const LIVE_MAX = 400;
 let liveFilms: LiveFilm[] = [];
 
 function merge(d: LiveFilm) {
-  for (const p of [...d.cast, ...d.directors]) if (!people.has(p.id)) people.set(p.id, p);
+  for (const p of [...d.cast, ...d.directors]) {
+    const known = people.get(p.id);
+    if (!known) people.set(p.id, p);
+    else if (p.g && !known.g) known.g = p.g;
+  }
   let m = movieById.get(d.movie.id);
   if (m && d.movie.ar !== undefined) m.ar = d.movie.ar;
   if (!m) {
@@ -221,20 +242,23 @@ if (typeof window !== "undefined") {
 }
 
 /* ---------- Argentine cinema, loaded on demand ---------- */
-type ExtraFile = { films: [number, string, number, string | null, number, number[], number[]][]; people: [number, string, string | null][] };
+type ExtraFile = { films: [number, string, number, string | null, number, number[], number[]][]; people: [number, string, string | null, (1 | 2)?][] };
 let extra: Promise<void> | null = null;
 let arPool: number[] = [];
+let arActresses: number[] = [];
 /** Best-known actors of Argentine cinema; empty until loadExtra() is done. Ranked by career, not by one hit:
     each film adds log(votes), so a bit part in a blockbuster counts less than a long filmography. */
 export const argentinePool = () => arPool;
-const AR_POOL = 100, AR_MIN_FILMS = 8;
+/** Actresses of Argentine cinema for actresses-only free play: the top 40 by career among those in 6+ films. */
+export const argentineActresses = () => arActresses;
+const AR_POOL = 100, AR_MIN_FILMS = 8, AR_ACTRESSES = 40, AR_ACTRESS_MIN_FILMS = 6;
 /** Loads public/data/ar.json (Argentine films with full casts) into the rope graph, once. */
 export function loadExtra(): Promise<void> {
   extra ??= fetch("/data/ar.json")
     .then((r) => (r.ok ? (r.json() as Promise<ExtraFile>) : null))
     .then((d) => {
       if (!d) return;
-      for (const [id, name, photo] of d.people) if (!people.has(id)) people.set(id, { id, name, photo });
+      for (const [id, name, photo, g] of d.people) if (!people.has(id)) people.set(id, { id, name, photo, ...(g ? { g } : {}) });
       for (const [id, title, year, poster, pop, cast, directors] of d.films)
         merge({
           movie: { id, title, year, poster, pop, ar: true },
@@ -247,10 +271,9 @@ export function loadExtra(): Promise<void> {
           films.set(a, (films.get(a) ?? 0) + 1);
           votes.set(a, (votes.get(a) ?? 0) + Math.log1p(pop));
         }
-      arPool = [...films].filter(([a, n]) => n >= AR_MIN_FILMS && people.has(a))
-        .sort((x, y) => votes.get(y[0])! - votes.get(x[0])!)
-        .slice(0, AR_POOL)
-        .map(([a]) => a);
+      const ranked = [...films].filter(([a]) => people.has(a)).sort((x, y) => votes.get(y[0])! - votes.get(x[0])!);
+      arPool = ranked.filter(([, n]) => n >= AR_MIN_FILMS).slice(0, AR_POOL).map(([a]) => a);
+      arActresses = ranked.filter(([a, n]) => n >= AR_ACTRESS_MIN_FILMS && people.get(a)?.g === 1).slice(0, AR_ACTRESSES).map(([a]) => a);
       actorIndex = null;
     })
     .catch(() => {
@@ -263,7 +286,9 @@ export function loadExtra(): Promise<void> {
 /** Adds an actor fetched from TMDB and ties them to the catalog films they acted in,
     so the shortest path can go through them even if the catalog's cast list was cut short. */
 export function registerPerson(p: Person, films: number[]) {
-  if (!people.has(p.id)) people.set(p.id, p);
+  const known = people.get(p.id);
+  if (!known) people.set(p.id, p);
+  else if (p.g && !known.g) known.g = p.g;
   for (const id of films) {
     const m = movieById.get(id);
     if (!m) continue;

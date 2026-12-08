@@ -41,7 +41,7 @@ export type TmdbMovie = {
   origin_country?: string[];
   production_countries?: { iso_3166_1: string }[];
 };
-export type TmdbPerson = { id: number; name: string; profile_path?: string | null; order?: number; job?: string; character?: string | null };
+export type TmdbPerson = { id: number; name: string; profile_path?: string | null; order?: number; job?: string; character?: string | null; gender?: number };
 
 /** TMDB genre id of documentaries: their "cast" is people appearing as themselves, so they're left out. */
 export const DOCUMENTARY = 99;
@@ -62,4 +62,5 @@ export const toMovie = (m: TmdbMovie) => ({
   poster: m.poster_path || IMG_NONE,
   pop: m.vote_count || 0,
 });
-export const toPerson = (p: TmdbPerson) => ({ id: p.id, name: p.name, photo: p.profile_path || IMG_NONE });
+// g: 1 female / 2 male, for the actresses-only and actors-only ropes
+export const toPerson = (p: TmdbPerson) => ({ id: p.id, name: p.name, photo: p.profile_path || IMG_NONE, ...(p.gender === 1 || p.gender === 2 ? { g: p.gender as 1 | 2 } : {}) });

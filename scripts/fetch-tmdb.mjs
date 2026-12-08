@@ -72,7 +72,8 @@ console.log();
 
 const people = new Map();
 const addPerson = (p) => {
-  if (!people.has(p.id)) people.set(p.id, { id: p.id, name: p.name, photo: p.profile_path || null });
+  // g: TMDB gender, 1 female / 2 male (for the actors-only and actresses-only modes)
+  if (!people.has(p.id)) people.set(p.id, { id: p.id, name: p.name, photo: p.profile_path || null, ...(p.gender === 1 || p.gender === 2 ? { g: p.gender } : {}) });
   return p.id;
 };
 

@@ -1,4 +1,4 @@
-import { argentinePool, baseGraph, dailyDirectors, directedAll, filmographies, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
+import { actressPool, argentineActresses, argentinePool, baseGraph, dailyDirectors, directedAll, filmographies, genderOf, liveGraph, movieById, moviesByActor, personName, ropePool, type Graph } from "./catalog";
 import { ropeLink } from "./custom";
 
 /* ---------- dates and seeds ---------- */
@@ -73,6 +73,7 @@ export type Msg =
   | { k: "notInCast"; actor: number; movie: number }
   | { k: "notInFilm"; actor: number; movie: number }
   | { k: "dupActor"; actor: number }
+  | { k: "wrongGender"; actor: number; only: Only }
   | { k: "tried"; person: number }
   | { k: "notIt"; person: number; reveal: boolean };
 type Base = { daily: boolean; num: number; lives: number; state: "play" | "win" | "lose"; msg: Msg; saved?: boolean; result?: Result };
@@ -101,6 +102,8 @@ export type RopeGame = Base & {
   startedAt?: number;
   /** Free play drawn from Argentine cinema. */
   ar?: boolean;
+  /** Free play through actresses only (1) or actors only (2), ends included. */
+  only?: Only;
   /** Custom rope: this device entered its ranking, and the place it had when last seen [place, players]. */
   ranked?: boolean;
   place?: [number, number];
@@ -109,6 +112,22 @@ export type RopeGame = Base & {
   /** Custom rope: the name its creator gave it, carried in the link (&n=). */
   name?: string;
 };
+
+/** TMDB gender of a one-gender rope: 1 actresses only, 2 actors only. */
+export type Only = 1 | 2;
+
+/** The graph seen by a one-gender rope: only actresses (or only actors) link films. */
+export function onlyGraph(graph: Graph, only?: Only): Graph {
+  if (!only) return graph;
+  const ok = (a: number) => genderOf(a) === only;
+  return {
+    films: { get: (a: number) => (ok(a) ? graph.films.get(a) : undefined), has: (a: number) => ok(a) && graph.films.has(a) },
+    cast: { get: (m: number) => graph.cast.get(m)?.filter(ok) },
+  };
+}
+const graphOf = (g: RopeGame) => onlyGraph(liveGraph, g.only);
+/** Who can be a link in this rope. */
+export const fits = (g: RopeGame, actor: number) => !g.only || genderOf(actor) === g.only;
 
 /** Hints per rope: show the cast, which film to use, who to jump to. */
 export const MAX_HINTS = 3;
@@ -135,21 +154,25 @@ export function shortestPath(a: number, b: number, exclude: Set<number> = new Se
   return path;
 }
 
-/** A puzzle between two well-known actors. `ar`: free play drawn from Argentine cinema (needs loadExtra()). */
-export function newRope(daily: boolean, ar = false): RopeGame {
+/** A puzzle between two well-known actors. `ar`: free play drawn from Argentine cinema (needs loadExtra()).
+    `only`: free play through actresses only (1) or actors only (2). */
+export function newRope(daily: boolean, ar = false, only?: Only): RopeGame {
   const r = rng(seedFor(daily, 0));
-  const pool = ar ? argentinePool() : ropePool;
-  if (!pool.length) throw new Error("Could not load Argentine cinema.");
-  for (let i = 0; i < 4000; i++) {
+  const all = ar ? argentinePool() : ropePool;
+  if (!all.length) throw new Error("Could not load Argentine cinema.");
+  // actresses have their own pools (the general ones are mostly men); actors use the general ones
+  const pool = only === 1 ? (ar ? argentineActresses() : actressPool) : only === 2 ? all.filter((a) => genderOf(a) === 2) : all;
+  const graph = onlyGraph(ar ? liveGraph : baseGraph, only);
+  for (let i = 0; i < 4000 && pool.length > 1; i++) {
     const a = pool[(r() * pool.length) | 0];
     const b = pool[(r() * pool.length) | 0];
     if (a === b) continue;
-    const path = shortestPath(a, b, undefined, ar ? liveGraph : baseGraph);
+    const path = shortestPath(a, b, undefined, graph);
     if (path && path.length >= 2 && path.length <= 3)
       return {
         kind: "rope", daily, num: dayNumber(), lives: 3, state: "play", msg: "",
         start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-        best: path.length, path, startedAt: Date.now(), ...(ar && !daily ? { ar: true } : {}),
+        best: path.length, path, startedAt: Date.now(), ...(ar && !daily ? { ar: true } : {}), ...(only && !daily ? { only } : {}),
       };
   }
   throw new Error("Could not build a Rope puzzle from this catalog.");
@@ -206,6 +229,8 @@ export function ropePickMovie(g: RopeGame, movieId: number): RopeGame {
 export function ropePickActor(g: RopeGame, actorId: number): RopeGame {
   if (g.state !== "play" || g.movie === null) return g;
   if (actorId === g.start || g.chain.some((s) => s.to === actorId)) return { ...g, msg: { k: "dupActor", actor: actorId } };
+  // a one-gender rope: naming someone else is a rules slip, not a wrong answer, so no life is lost
+  if (g.only && !fits(g, actorId)) return { ...g, msg: { k: "wrongGender", actor: actorId, only: g.only } };
   if (!movieById.get(g.movie)?.cast.includes(actorId)) {
     const next: RopeGame = { ...g, lives: g.lives - 1, wrong: g.wrong + 1, msg: { k: "notInFilm", actor: actorId, movie: g.movie } };
     return next.lives < 1 ? finishRope(next, false) : next;
@@ -228,8 +253,8 @@ function bestActorIn(g: RopeGame, movieId: number): number | null {
   let best: number | null = null;
   let len = Infinity;
   for (const a of movieById.get(movieId)?.cast ?? []) {
-    if (seen.has(a) || !moviesByActor.has(a)) continue;
-    const p = shortestPath(a, g.target, used);
+    if (seen.has(a) || !moviesByActor.has(a) || !fits(g, a)) continue;
+    const p = shortestPath(a, g.target, used, graphOf(g));
     if (p && p.length < len) {
       len = p.length;
       best = a;
@@ -256,7 +281,7 @@ export function ropeHint(g: RopeGame): RopeGame {
     const a = bestActorIn(g, here.movie);
     if (a !== null) return { ...g, msg: "", hints: g.hints + 1, hint: { ...here, actor: a } };
   }
-  const p = shortestPath(g.cur, g.target, new Set(g.chain.map((s) => s.movie)));
+  const p = shortestPath(g.cur, g.target, new Set(g.chain.map((s) => s.movie)), graphOf(g));
   if (!p) return { ...g, msg: { k: "noPath" } };
   return { ...g, msg: "", hints: g.hints + 1, hint: { at: g.cur, movie: p[0].movie } };
 }

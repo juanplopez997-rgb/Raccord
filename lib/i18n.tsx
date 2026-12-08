@@ -22,6 +22,9 @@ const en = {
   freePlay: "Free play",
   allFilms: "All films",
   argentineCinema: "Argentine cinema",
+  everyone: "Everyone",
+  actorsOnly: "Actors only",
+  actressesOnly: "Actresses only",
   daily: "Daily",
   streak: (n: number) => <><b>{n}</b> day streak</>,
   nextIn: "Next in",
@@ -187,6 +190,7 @@ const en = {
       case "notInCast": return `${personName(m.actor)} isn’t in our cast list for ${film(m.movie)}.`;
       case "notInFilm": return `${personName(m.actor)} isn’t in our cast list for ${film(m.movie)}.`;
       case "dupActor": return `${personName(m.actor)} is already on your rope.`;
+      case "wrongGender": return `${personName(m.actor)} doesn’t count: this rope is ${m.only === 1 ? "actresses" : "actors"} only.`;
       case "noLead": return "Nobody in this film leads to the target. Change film.";
       case "noPath": return "No path from here without reusing a film. Undo a step.";
       case "tried": return `You already tried ${personName(m.person)}.`;
@@ -201,7 +205,7 @@ const es: Dict = {
   locale: "es-AR",
   tagline: "Juegos diarios para gente de cine.",
   games: {
-    rope: { tagline: "de actor a actor", dist: ["Óptimo", "+1", "+2", "+3", "✕"] },
+    rope: { tagline: "de actor en actor", dist: ["Óptimo", "+1", "+2", "+3", "✕"] },
     director: { tagline: "detrás de cámara", dist: ["Sin pistas", "1", "2", "3+", "✕"] },
   },
   notPlayed: "Sin jugar",
@@ -210,6 +214,9 @@ const es: Dict = {
   freePlay: "Juego libre",
   allFilms: "Todo el cine",
   argentineCinema: "Cine argentino",
+  everyone: "Todos",
+  actorsOnly: "Solo actores",
+  actressesOnly: "Solo actrices",
   daily: "Diario",
   streak: (n) => <><b>{n}</b> {n === 1 ? "día" : "días"} de racha</>,
   nextIn: "Próximo en",
@@ -366,6 +373,7 @@ const es: Dict = {
       case "notInCast": return `${personName(m.actor)} no figura en el elenco de ${film(m.movie)}.`;
       case "notInFilm": return `${personName(m.actor)} no figura en el elenco de ${film(m.movie)}.`;
       case "dupActor": return `${personName(m.actor)} ya está en tu soga.`;
+      case "wrongGender": return `${personName(m.actor)} no vale: esta soga es solo de ${m.only === 1 ? "actrices" : "actores"}.`;
       case "noLead": return "Nadie en esta película lleva al objetivo. Cambiá de película.";
       case "noPath": return "No hay camino desde acá sin repetir una película. Deshacé un paso.";
       case "tried": return `Ya probaste con ${personName(m.person)}.`;

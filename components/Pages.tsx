@@ -32,7 +32,7 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
       </div>
       <div className="decks">
         {IDS.map((id) => (
-          <div key={id} className={`deck${id === "rope" ? " kb" : ""}`}>
+          <div key={id} className={`deck${id === "rope" ? " kb" : " minor"}`}>
             <button className="play" onClick={() => open(id, "d")} aria-label={t.playToday(GAMES[id].name)}>
               <img src={GAMES[id].cover} alt="" />
               <span className="chip"><Status id={id} /></span>

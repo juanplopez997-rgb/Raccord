@@ -69,7 +69,8 @@ console.log();
 
 const people = new Map();
 const add = (p) => {
-  if (!people.has(p.id)) people.set(p.id, [p.id, p.name, p.profile_path || null]);
+  // 4th field: TMDB gender, 1 female / 2 male (for the actors-only and actresses-only modes)
+  if (!people.has(p.id)) people.set(p.id, p.gender === 1 || p.gender === 2 ? [p.id, p.name, p.profile_path || null, p.gender] : [p.id, p.name, p.profile_path || null]);
   return p.id;
 };
 const films = details
@@ -96,7 +97,7 @@ for (const f of films) {
   f.directors.forEach((d) => keep.add(d));
 }
 
-// Compact rows: films [id, title, year, poster, votes, cast, directors], people [id, name, photo].
+// Compact rows: films [id, title, year, poster, votes, cast, directors], people [id, name, photo, gender?].
 const out = {
   generatedAt: new Date().toISOString(),
   films: films.map((f) => [f.id, f.title, f.year, f.poster, f.pop, f.cast, f.directors]),

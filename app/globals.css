@@ -288,7 +288,15 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .foot { display: flex; justify-content: space-between; align-items: center; padding: 20px 18px 8px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .foot button { background: none; border: 0; padding: 8px 0; color: var(--mu); cursor: pointer; }
 .foot b { color: #fff; font-weight: 600; }
-@media (min-width: 520px) { .decks { grid-template-columns: 1fr 1fr; } .play { aspect-ratio: 4/5; } }
+/* Rope is the main game: Director sits under it as a shorter card */
+.deck.minor .play { aspect-ratio: 3/1; }
+.deck.minor .play img { object-position: 50% 52%; }
+.deck.minor .play .ct { padding: 0 14px 12px; }
+.deck.minor .play .ct b { font-size: 24px; }
+.deck.minor .play .ct i { font-size: 13px; }
+.deck.minor .chip { top: 10px; left: 10px; }
+.deck.minor .free { bottom: 10px; right: 10px; padding: 6px 10px; font-size: 12px; }
+.decks { gap: 14px; }
 @media (prefers-reduced-motion: reduce) { .mark i { animation: none !important; } }
 
 /* intro: first screen */
@@ -369,3 +377,5 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .mine .row { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--ln); }
 .mine .row .opt { border-bottom: 0; flex: 1; min-width: 0; }
 .mine .row .opt small { display: block; font: 400 12px var(--sans); color: var(--dim); margin-top: 2px; }
+.scope.sub { margin-top: 8px; }
+.scope.sub button { font-size: 11px; padding: 6px 12px; }

@@ -23,7 +23,7 @@ const AROUND = 12;
 const loaded = new Map<number, Promise<void>>();
 
 async function load(id: number) {
-  const r = await fetch(`/api/person/${id}`);
+  const r = await fetch(`/api/person/${id}?v=2`);
   if (!r.ok) throw new Error(String(r.status));
   const j = (await r.json()) as { person: Person; films: number[] };
   registerPerson(j.person, j.films);
@@ -32,7 +32,7 @@ async function load(id: number) {
   await Promise.all(
     j.films.slice(0, AROUND).map(async (f) => {
       try {
-        const m = await fetch(`/api/movie/${f}`);
+        const m = await fetch(`/api/movie/${f}?v=2`);
         if (m.ok) addFilm((await m.json()) as LiveFilm);
       } catch {
         /* one missing film only makes the path estimate a bit worse */
