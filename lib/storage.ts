@@ -1,4 +1,4 @@
-import { dayKey, yesterdayKey, type Game, type GameId } from "./game";
+import { dayKey, yesterdayKey, type Game, type GameId, type RopeGame } from "./game";
 
 // Stats live in this browser only. Accounts and a database come later.
 const PREFIX = "dissolve:";
@@ -64,6 +64,27 @@ export function recordDaily(g: Game): Game {
 /** Custom ropes are kept per link, finished or not, so a link can't be replayed for a better score. */
 export const loadCustom = (key: string) => get<Game | null>("custom:" + key, null);
 export const saveCustom = (g: Game) => g.kind === "rope" && g.custom && set("custom:" + g.custom, g);
+
+/** Ropes this device created (copied or played from the creator): k key, n name, a both actors' names. */
+export type Made = { k: string; n?: string; a: [string, string]; at: number };
+export const loadMade = () => get<Made[]>("made", []);
+export const addMade = (m: Made) => set("made", [m, ...loadMade().filter((x) => x.k !== m.k)].slice(0, 30));
+
+/** Custom ropes played on this device, most recent first. */
+export function playedCustom(): RopeGame[] {
+  const out: RopeGame[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(PREFIX + "custom:")) continue;
+      const g = get<Game | null>(k.slice(PREFIX.length), null);
+      if (g?.kind === "rope" && g.custom) out.push(g);
+    }
+  } catch {
+    /* storage blocked */
+  }
+  return out.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0));
+}
 
 export const seenHelp = () => get("seenHelp", false);
 export const markHelpSeen = () => set("seenHelp", true);

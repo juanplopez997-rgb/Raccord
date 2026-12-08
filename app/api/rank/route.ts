@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { board, counts, enter, hasDb, KEY_RE, toEntry } from "@/lib/rank-server";
+
+const NO_STORE = { headers: { "Cache-Control": "no-store" } };
+const DEVICE_RE = /^[a-z0-9-]{8,40}$/i;
+
+// GET /api/rank?key=<rope>&device=<id>  → the rope's ranking and this device's place
+// GET /api/rank?keys=<rope>,<rope>...    → how many finished each rope
+export async function GET(req: Request) {
+  if (!hasDb()) return NextResponse.json({ error: "Ranking not configured" }, { status: 503 });
+  const p = new URL(req.url).searchParams;
+  try {
+    const many = p.get("keys");
+    if (many !== null) {
+      const keys = [...new Set(many.split(","))].filter((k) => KEY_RE.test(k)).slice(0, 30);
+      return NextResponse.json({ counts: keys.length ? await counts(keys) : {} }, NO_STORE);
+    }
+    const key = p.get("key") ?? "";
+    if (!KEY_RE.test(key)) return NextResponse.json({ error: "Bad rope" }, { status: 400 });
+    const device = p.get("device") ?? "";
+    return NextResponse.json(await board(key, DEVICE_RE.test(device) ? device : undefined), NO_STORE);
+  } catch {
+    return NextResponse.json({ error: "Ranking unavailable" }, { status: 502 });
+  }
+}
+
+// POST /api/rank { key, device, nick, films, weird, ms, hints } → enters the ranking, returns it
+export async function POST(req: Request) {
+  if (!hasDb()) return NextResponse.json({ error: "Ranking not configured" }, { status: 503 });
+  try {
+    const b = (await req.json()) as Record<string, unknown>;
+    const key = String(b.key ?? ""), device = String(b.device ?? "");
+    const entry = toEntry(b);
+    if (!KEY_RE.test(key) || !DEVICE_RE.test(device) || !entry) return NextResponse.json({ error: "Bad entry" }, { status: 400 });
+    return NextResponse.json(await enter(key, device, entry), NO_STORE);
+  } catch {
+    return NextResponse.json({ error: "Ranking unavailable" }, { status: 502 });
+  }
+}

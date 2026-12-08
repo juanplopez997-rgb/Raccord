@@ -5,6 +5,7 @@ import { MAX_HINTS, clock, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, r
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
+import Board from "./Board";
 import Result from "./Result";
 import { Avatar, Lives, Poster } from "./ui";
 
@@ -460,8 +461,9 @@ export default function Rope({ g, onChange, note, onShare, onAgain }: Props) {
             note={note}
             onShare={onShare}
             onAgain={onAgain}
-            againLabel={g.custom ? t.makeAnother : undefined}
+            againLabel={g.custom ? t.rematch : undefined}
           />
+          {g.custom && <Board g={g} onChange={onChange} />}
           {g.path.length > 0 && (g.state === "lose" || n > g.best) && (
             <div className="sec pt0">
               <div className="h">{t.shortestPath}</div>

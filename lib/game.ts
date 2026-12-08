@@ -101,6 +101,11 @@ export type RopeGame = Base & {
   startedAt?: number;
   /** Free play drawn from Argentine cinema. */
   ar?: boolean;
+  /** Custom rope: this device entered its ranking, and the place it had when last seen [place, players]. */
+  ranked?: boolean;
+  place?: [number, number];
+  /** Custom rope: both actors' names, for the list of your ropes (they may not be in the catalog later). */
+  names?: [string, string];
   /** Custom rope: the name its creator gave it, carried in the link (&n=). */
   name?: string;
 };
@@ -157,6 +162,7 @@ export function newCustomRope(a: number, b: number, noHints = false, name = ""):
     kind: "rope", daily: false, num: 0, lives: 3, state: "play", msg: "",
     start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
     best: path.length, path, startedAt: Date.now(), custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints, ...(name ? { name } : {}),
+    names: [personName(a), personName(b)],
   };
 }
 
@@ -349,7 +355,9 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const line = g.state === "win" ? `${films}${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
   const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
   const time = g.state === "win" && r.ms !== undefined ? `\n⏱️ ${clock(r.ms)}` : "";
+  // place in the rope's ranking, as last seen
+  const place = g.kind === "rope" && g.place ? `\n🏆 ${lang === "es" ? `${g.place[0]}.º de ${g.place[1]}` : `#${g.place[0]} of ${g.place[1]}`}` : "";
   // A custom rope's link is a challenge for whoever reads it: say so.
   const invite = g.kind === "rope" && g.custom ? (lang === "es" ? "¿Te animás? " : "Your turn: ") : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}\n${invite}${link}`;
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}${place}\n${invite}${link}`;
 }

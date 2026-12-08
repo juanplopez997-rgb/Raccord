@@ -43,11 +43,13 @@ function App() {
   const [loadingRope, setLoadingRope] = useState(false);
   // Free play of Rope from all films, or only from Argentine cinema (remembered on this device)
   const [arScope, setArScope] = useState(false);
+  const [prefill, setPrefill] = useState(""); // the rope name the creator starts with (a rematch)
 
   /** Opens a custom rope. From a link it resumes (or shows the result of) this browser's earlier game,
       so each link is played once; from the creator (`fresh`) it always starts over. */
   const playCustom = async (a: number, b: number, noHints = false, rawName = "", fresh = false) => {
     const name = cleanName(rawName);
+    setPrefill("");
     setView("rope");
     setMode((prev) => ({ ...prev, rope: "c" }));
     setLoadingRope(true);
@@ -163,7 +165,9 @@ function App() {
   };
 
   /** Leaves the current custom rope and goes back to the creator. */
+  /** Back to the creator; after a custom rope, with the rematch's name filled in. */
   const newCustom = () => {
+    if (game?.kind === "rope" && game.custom) setPrefill(t.rematchName(game.name ?? ""));
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: undefined } }));
     history.replaceState(null, "", location.pathname);
     setNote("");
@@ -229,7 +233,17 @@ function App() {
           </div>
         )}
         {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
-        {view === "rope" && mode.rope === "c" && !game && !loadingRope && <Create onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)} />}
+        {view === "rope" && mode.rope === "c" && !game && !loadingRope && (
+          <Create
+            key={prefill}
+            initialName={prefill}
+            onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)}
+            onOpen={(key, name) => {
+              const k = parseRopeKey(key);
+              if (k) playCustom(...k, name);
+            }}
+          />
+        )}
         {game?.kind === "rope" && !loadingRope && (
           <Rope
             g={game}

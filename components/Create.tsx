@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
-import { loadExtra, type Person } from "@/lib/catalog";
-import { NAME_MAX, ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
-import { shortestPath } from "@/lib/game";
+import { loadExtra, personName, type Person } from "@/lib/catalog";
+import { NAME_MAX, cleanName, ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
+import { getCounts } from "@/lib/rank";
+import { addMade, loadMade, playedCustom } from "@/lib/storage";
+import { shortestPath, type RopeGame } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { Avatar } from "./ui";
@@ -59,16 +61,70 @@ function ActorPicker({ label, value, onPick }: { label: string; value: Person | 
   }
 }
 
-type Props = { onPlay: (a: number, b: number, noHints: boolean, name: string) => void };
+/** The ropes this device created or played, newest first, with how many finished each one. */
+function MyRopes({ onOpen }: { onOpen: (key: string, name: string) => void }) {
+  const { t } = useT();
+  const [list] = useState(() => {
+    const played = playedCustom();
+    const seen = new Set(played.map((g) => g.custom!));
+    return [
+      ...played.map((g) => ({ k: g.custom!, n: g.name, a: g.names ?? [personName(g.start), personName(g.target)], at: g.startedAt ?? 0, g })),
+      ...loadMade().filter((m) => !seen.has(m.k)).map((m) => ({ ...m, g: undefined as RopeGame | undefined })),
+    ].sort((x, y) => y.at - x.at).slice(0, 15);
+  });
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const [copied, setCopied] = useState("");
+  useEffect(() => {
+    getCounts(list.map((r) => r.k)).then(setCounts);
+  }, [list]);
+  if (!list.length) return null;
+  const copy = async (k: string, n?: string) => {
+    const link = ropeLink(location.origin, k, n);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(k);
+    } catch {
+      prompt(t.copyLink, link);
+    }
+  };
+  return (
+    <div className="sec mine">
+      <div className="h">{t.myRopes}</div>
+      {list.map(({ k, n, a, g }) => {
+        const status = !g ? t.notStarted : g.state === "play" ? t.inProgress : g.state === "win" ? t.films(g.chain.length) : "✕";
+        const place = g?.place ? t.placeShort(g.place[0], g.place[1]) : counts[k] ? t.players(counts[k]) : "";
+        return (
+          <div key={k} className="row">
+            <button className="opt" onClick={() => onOpen(k, n ?? "")}>
+              <span className="l">
+                <span>
+                  <b>{n || `${a[0]} → ${a[1]}`}</b>
+                  <small>{n ? `${a[0]} → ${a[1]} · ` : ""}{status}{place ? ` · ${place}` : ""}</small>
+                </span>
+              </span>
+            </button>
+            <button className="btn g sm" onClick={() => copy(k, n)}>{copied === k ? "✓" : t.copyShort}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
-export default function Create({ onPlay }: Props) {
+type Props = {
+  onPlay: (a: number, b: number, noHints: boolean, name: string) => void;
+  onOpen: (key: string, name: string) => void;
+  initialName?: string;
+};
+
+export default function Create({ onPlay, onOpen, initialName = "" }: Props) {
   const { t } = useT();
   const [from, setFrom] = useState<Person | null>(null);
   const [to, setTo] = useState<Person | null>(null);
   const [best, setBest] = useState<number | null | undefined>(undefined); // undefined: checking, null: no path
   const [copied, setCopied] = useState(false);
   const [noHints, setNoHints] = useState(false);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initialName);
   const [, setExtraReady] = useState(false);
 
   // Argentine cinema (full casts) loads in the background, so its actors show up in the search too.
@@ -92,7 +148,9 @@ export default function Create({ onPlay }: Props) {
   const ready = from && to && from.id !== to.id;
   const link = ready ? ropeLink(location.origin, ropeKey(from.id, to.id, noHints), name) : "";
 
+  const remember = () => from && to && addMade({ k: ropeKey(from.id, to.id, noHints), n: cleanName(name) || undefined, a: [from.name, to.name], at: Date.now() });
   const copy = async () => {
+    remember();
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -133,10 +191,11 @@ export default function Create({ onPlay }: Props) {
           <input className="link" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t.copyLink} />
           <div className="tools">
             <button className="btn" onClick={copy}>{copied ? `${t.linkCopied} ✓` : t.copyLink}</button>
-            <button className="btn g" onClick={() => onPlay(from.id, to.id, noHints, name)}>{t.playIt}</button>
+            <button className="btn g" onClick={() => { remember(); onPlay(from.id, to.id, noHints, name); }}>{t.playIt}</button>
           </div>
         </div>
       )}
+      <MyRopes onOpen={onOpen} />
     </div>
   );
 }
