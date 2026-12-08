@@ -34,7 +34,7 @@ export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 
 export const initials = (name: string) => name.split(/[\s-]+/).map((w) => w[0]).join(".") + ".";
 
 /** ms: how long a won Rope took, from opening it to the last link (ties are broken by it). */
-export type Result = { stars: number; points: number; bucket: number; summary: string; share: string; weird?: number; ms?: number };
+export type Result = { stars: number; points: number; bucket: number; summary: string; share: string; weird?: number; ms?: number; at?: number }; // at: when the game ended
 
 /** 3:07, or 1:02:07 past an hour. */
 export function clock(ms: number): string {
@@ -196,7 +196,7 @@ function finishRope(g: RopeGame, win: boolean): RopeGame {
   const tag = g.daily ? ` No. ${g.num}` : " · free play";
   const squares = g.chain.map((_, i) => (i < g.best ? "🟩" : "🟨")).join("") + "💡".repeat(g.hints) + "🟥".repeat(g.wrong);
   const weird = weirdness(g);
-  if (!win) return { ...g, state: "lose", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Rope${tag}\n✕ ${squares}`, weird } };
+  if (!win) return { ...g, state: "lose", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Rope${tag}\n✕ ${squares}`, weird, at: Date.now() } };
   const stars = n === g.best && !g.hints ? 3 : n <= g.best + 1 ? 2 : 1;
   const points = Math.max(50, 1000 - 150 * (n - g.best) - 100 * g.wrong - 120 * g.hints);
   return {
@@ -206,6 +206,7 @@ function finishRope(g: RopeGame, win: boolean): RopeGame {
       summary: `${plural(n, "film", "films")} (best ${g.best})`,
       share: `Raccord · Rope${tag}\n${starsText(stars)}  ${points} pts\n${squares}`,
       weird,
+      at: Date.now(),
       ...(g.startedAt ? { ms: Date.now() - g.startedAt } : {}),
     },
   };
@@ -327,7 +328,7 @@ function finishDirector(g: DirectorGame, win: boolean): DirectorGame {
   const clues = g.wrong + g.hints;
   const tag = g.daily ? ` No. ${g.num}` : " · free play";
   const squares = "🟥".repeat(g.wrong) + "💡".repeat(g.hints);
-  if (!win) return { ...g, state: "lose", msg: "", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Director${tag}\n✕ ${squares}` } };
+  if (!win) return { ...g, state: "lose", msg: "", result: { stars: 0, points: 0, bucket: 4, summary: "", share: `Raccord · Director${tag}\n✕ ${squares}`, at: Date.now() } };
   const stars = clues === 0 ? 3 : clues <= 2 ? 2 : 1;
   const points = Math.max(100, 1000 - 200 * clues);
   return {
@@ -336,6 +337,7 @@ function finishDirector(g: DirectorGame, win: boolean): DirectorGame {
       stars, points, bucket: Math.min(clues, 3),
       summary: clues ? plural(clues, "clue", "clues") : "No clues",
       share: `Raccord · Director${tag}\n${starsText(stars)}  ${points} pts\n${squares}🟩`,
+      at: Date.now(),
     },
   };
 }

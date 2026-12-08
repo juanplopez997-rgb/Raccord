@@ -160,6 +160,21 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .res .line { display: flex; justify-content: center; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0 0; font-size: 14px; }
 .res .line .st { font-size: 15px; }
 .res .tools { margin-top: 20px; }
+/* a game that just ended: the result comes in; a won rope's weirdness climbs through the tiers,
+   each new tier rolling in like the next frame, and the last one lands with a focus pull */
+.res.fresh > small, .res.fresh .yay { animation: rise .35s ease-out both; }
+.res.fresh h2 { animation: rise .4s .1s ease-out both; }
+.res.fresh.won h2:not(.tier) { animation: focus .7s .1s cubic-bezier(.2, .7, .2, 1) both; }
+.res.fresh h2.tier span { display: inline-block; animation: frame .14s ease-out both; }
+.res.fresh.landed h2.tier span { animation: focus .7s cubic-bezier(.2, .7, .2, 1) both; }
+.res.fresh .meter { animation: fadein .3s .15s both; }
+.res.fresh.landed .meter b { animation: bump .45s ease-out; }
+.res.fresh .line, .res.fresh .tools, .res.fresh .nx { animation: rise .45s var(--land) ease-out both; }
+.res.fresh .tools { animation-delay: calc(var(--land) + 100ms); }
+.res.fresh .nx { animation-delay: calc(var(--land) + 200ms); }
+@keyframes frame { from { opacity: 0; transform: translateY(30%); } }
+@keyframes focus { from { opacity: .35; filter: blur(8px); transform: scale(1.08); } to { opacity: 1; filter: none; transform: none; } }
+@keyframes bump { 40% { transform: scale(1.3); color: var(--g); } }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); }
 .steps li b { color: #fff; font-weight: 600; }
