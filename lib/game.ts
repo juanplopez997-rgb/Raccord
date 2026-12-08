@@ -33,7 +33,16 @@ export const starsText = (n: number) => "★".repeat(n) + "☆".repeat(3 - n);
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const initials = (name: string) => name.split(/[\s-]+/).map((w) => w[0]).join(".") + ".";
 
-export type Result = { stars: number; points: number; bucket: number; summary: string; share: string; weird?: number };
+/** ms: how long a won Rope took, from opening it to the last link (ties are broken by it). */
+export type Result = { stars: number; points: number; bucket: number; summary: string; share: string; weird?: number; ms?: number };
+
+/** 3:07, or 1:02:07 past an hour. */
+export function clock(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
+}
 
 /* ---------- weirdness ----------
    How far off the beaten track a Rope went, 0 to 100, from TMDB vote counts: a film with 42,000+ votes
@@ -82,6 +91,8 @@ export type RopeGame = Base & {
   custom?: string;
   /** Competition rope: hints are off. */
   noHints?: boolean;
+  /** When the rope was first opened (ms since epoch): the clock runs from here, across reloads. */
+  startedAt?: number;
   /** Free play drawn from Argentine cinema. */
   ar?: boolean;
   /** Custom rope: the name its creator gave it, carried in the link (&n=). */
@@ -127,7 +138,7 @@ export function newRope(daily: boolean, ar = false): RopeGame {
       return {
         kind: "rope", daily, num: dayNumber(), lives: 3, state: "play", msg: "",
         start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-        best: path.length, path, ...(ar && !daily ? { ar: true } : {}),
+        best: path.length, path, startedAt: Date.now(), ...(ar && !daily ? { ar: true } : {}),
       };
   }
   throw new Error("Could not build a Rope puzzle from this catalog.");
@@ -139,7 +150,7 @@ export function newCustomRope(a: number, b: number, noHints = false, name = ""):
   return {
     kind: "rope", daily: false, num: 0, lives: 3, state: "play", msg: "",
     start: a, target: b, cur: a, chain: [], movie: null, wrong: 0, hints: 0, hint: null,
-    best: path.length, path, custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints, ...(name ? { name } : {}),
+    best: path.length, path, startedAt: Date.now(), custom: `${a}-${b}${noHints ? "-0" : ""}`, noHints, ...(name ? { name } : {}),
   };
 }
 
@@ -160,6 +171,7 @@ function finishRope(g: RopeGame, win: boolean): RopeGame {
       summary: `${plural(n, "film", "films")} (best ${g.best})`,
       share: `Raccord · Rope${tag}\n${starsText(stars)}  ${points} pts\n${squares}`,
       weird,
+      ...(g.startedAt ? { ms: Date.now() - g.startedAt } : {}),
     },
   };
 }
@@ -330,5 +342,6 @@ export function shareText(g: Game, lang: "en" | "es", url: string): string {
   const films = g.kind === "rope" && g.custom ? `${n} ${lang === "es" ? (n === 1 ? "película" : "películas") : n === 1 ? "film" : "films"} · ` : "";
   const line = g.state === "win" ? `${films}${starsText(r.stars)}  ${r.points} pts\n${squares}` : `✕ ${squares}`;
   const weird = r.weird !== undefined ? `\n🎞️ ${lang === "es" ? "Rareza" : "Weirdness"} ${r.weird}/100` : "";
-  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}\n${link}`;
+  const time = g.state === "win" && r.ms !== undefined ? `\n⏱️ ${clock(r.ms)}` : "";
+  return `Raccord · ${g.kind === "rope" ? "Rope" : "Director"}${tag}\n${line}${weird}${time}\n${link}`;
 }

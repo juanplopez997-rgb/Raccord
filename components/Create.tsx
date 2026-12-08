@@ -105,7 +105,7 @@ export default function Create({ onPlay }: Props) {
     <div className="create">
       <div className="sec">
         <div className="h">{t.createTitle}</div>
-        <p className="lead">{t.createHelp}</p>
+        <p className="lead">{t.createHelp} {t.tiebreak}</p>
         <ActorPicker label={t.fromActor} value={from} onPick={setFrom} />
         <ActorPicker label={t.toActor} value={to} onPick={setTo} />
         {from && to && (

@@ -1,5 +1,5 @@
 "use client";
-import { shareText, type Game } from "@/lib/game";
+import { clock, shareText, type Game } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 import { SITE_HOST } from "@/lib/site";
 import { Countdown, Stars } from "./ui";
@@ -26,7 +26,7 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
       {win ? (
         <>
           <div className="big"><Stars n={r.stars} /></div>
-          <p>{t.summary(game)} · <b>{r.points} {t.pts}</b></p>
+          <p>{t.summary(game)} · <b>{r.points} {t.pts}</b>{r.ms !== undefined && <> · <span className="time">⏱ {clock(r.ms)}</span></>}</p>
         </>
       ) : (
         <p>{game.kind === "rope" && !game.path.length ? "" : lostLine}</p>
@@ -38,6 +38,7 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
           <p>{t.weirdHelp}</p>
         </div>
       )}
+      {game.kind === "rope" && game.custom && win && <p className="tb">{t.tiebreak}</p>}
       <div className="share">{shareText(game, lang, SITE_HOST)}</div>
       <div className="tools">
         <button className="btn" onClick={onShare}>{note || t.share}</button>
