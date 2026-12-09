@@ -6,12 +6,14 @@ import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
 import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
 import { matchLink, matchOver, matchRope, matchShareText, newMatch, type Match } from "@/lib/match";
-import { loadCustom, loadDaily, loadMatch, markHelpSeen, recordDaily, saveCustom, saveMatch, saveProgress, seenHelp } from "@/lib/storage";
+import { loadCustom, loadDaily, loadMatch, markHelpSeen, recordDaily, saveCustom, saveMatch, saveProgress, seenHelp, todaysResult } from "@/lib/storage";
 import Create from "./Create";
 import Director from "./Director";
 import { MatchResult, Progress } from "./Match";
 import ModePicker from "./ModePicker";
 import { GAMES, Help, Home, Intro, Stats } from "./Pages";
+import Ready from "./Ready";
+import type { Other } from "./Result";
 import Rope from "./Rope";
 import { AccountProvider, takeSigninBack } from "./Account";
 import { Icon, Seg } from "./ui";
@@ -19,6 +21,9 @@ import { Icon, Seg } from "./ui";
 type View = "home" | GameId | "stats" | "help" | "intro";
 type Mode = "d" | "f" | "c";
 type Slots = { rope: { d?: RopeGame; f?: RopeGame; c?: RopeGame }; director: { d?: DirectorGame; f?: DirectorGame } };
+
+/** A rope nobody has made a move in yet. */
+const untouched = (g: RopeGame) => g.state === "play" && !g.chain.length && !g.wrong && !g.hints && g.movie === null;
 
 const make = (id: GameId, daily: boolean, avoid?: Game): Game =>
   id === "rope" ? newRope(daily) : newDirector(daily, avoid?.kind === "director" ? avoid.index : undefined);
@@ -61,6 +66,10 @@ function App() {
   // A match being played (several custom ropes in one link), shown in place of the creator
   const [match, setMatch] = useState<Match | null>(null);
   const [createKind, setCreateKind] = useState<"one" | "match">("one"); // the creator's tab after a match
+  // Opened from someone's link and not started yet: its card first (what it is, how it's won), and the
+  // clock starts with "Start". `people` re-renders the card once a match's actors have loaded.
+  const [arrival, setArrival] = useState(false);
+  const [, setPeople] = useState(0);
 
   const keepMatch = (m: Match) => {
     saveMatch(m);
@@ -108,6 +117,9 @@ function App() {
     }
     history.replaceState(null, "", matchLink("", key, m.name));
     window.scrollTo(0, 0);
+    const unplayed = !m.ropes.length || (m.ropes.length === 1 && untouched(m.ropes[0]));
+    setArrival(!fresh && unplayed);
+    if (!fresh && unplayed) Promise.all(m.pairs.slice(0, 4).flat().map((id) => ensurePerson(id))).then(() => setPeople((n) => n + 1));
     if (!m.ropes.length) {
       setMatch(m);
       return startRope(m, 0);
@@ -160,6 +172,7 @@ function App() {
     const saved = fresh ? null : loadCustom(key);
     const g = saved?.kind === "rope" ? (name && !saved.name ? { ...saved, name } : saved) : newCustomRope(a, b, noHints, name);
     if (fresh) saveCustom(g); // replaces this browser's earlier game of the same rope
+    setArrival(!fresh && g.kind === "rope" && untouched(g));
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: g } }));
     setLoadingRope(false);
     history.replaceState(null, "", ropeLink("", key, g.name));
@@ -338,8 +351,20 @@ function App() {
       setCreateKind("one");
     }
     setSlots((prev) => ({ ...prev, rope: { ...prev.rope, c: undefined } }));
+    setArrival(false);
     history.replaceState(null, "", location.pathname);
     setNote("");
+    window.scrollTo(0, 0);
+  };
+
+  /** "Start" on a link's card: the clock starts now, not when the link was opened. */
+  const begin = () => {
+    setArrival(false);
+    const now = Date.now();
+    if (matchView && match) {
+      const last = match.ropes.length - 1;
+      keepMatch({ ...match, startedAt: now, ropes: match.ropes.map((g, i) => (i === last ? { ...g, startedAt: now } : g)) });
+    } else if (game?.kind === "rope" && game.custom) update({ ...game, startedAt: now });
     window.scrollTo(0, 0);
   };
 
@@ -360,7 +385,20 @@ function App() {
   };
 
   if (!ready) return <main />;
-  if (view === "intro") return <Intro onStart={() => go("home")} onRules={() => go("help")} />;
+  if (view === "intro") return <Intro onStart={() => open("rope", "d")} onRules={() => go("help")} />;
+
+  // a link's card before its rope or match starts
+  const card =
+    !arrival || view !== "rope" || mode.rope !== "c" ? null
+    : matchView && match ? { rk: match.key, name: match.name, pairs: match.pairs, match: true, noHints: match.noHints }
+    : game?.kind === "rope" && game.custom && !loadingRope
+      ? { rk: game.custom, name: game.name, pairs: [[game.start, game.target]] as [number, number][], match: false, noHints: !!game.noHints }
+      : null;
+  // after a daily, today's other game while it's still to play
+  const other = (g: Game): Other | undefined => {
+    const id: GameId = g.kind === "rope" ? "director" : "rope";
+    return g.daily && !todaysResult(id) ? { name: GAMES[id].name, go: () => open(id, "d") } : undefined;
+  };
 
   const title =
     view === "home" ? null
@@ -381,7 +419,7 @@ function App() {
               <button className={`ib${(matchView ? matchDone : game && game.state !== "play") ? "" : " off"}`} onClick={share} aria-label={t.shareResult}>{Icon.share}</button>
             )}
           </div>
-          {(view === "rope" || view === "director") && (
+          {(view === "rope" || view === "director") && !((arrival || loadingRope) && view === "rope" && mode.rope === "c") && (
             <Seg<Mode>
               items={view === "rope" ? [["d", t.daily], ["f", t.freePlay], ["c", t.custom]] : [["d", t.daily], ["f", t.freePlay]]}
               on={mode[view]}
@@ -395,7 +433,8 @@ function App() {
         {view === "help" && <Help onStart={() => go("home")} />}
         {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} onOpenRope={openKey} />}
         {view === "rope" && mode.rope === "f" && <ModePicker ar={arScope} only={only} onAr={pickScope} onOnly={pickOnly} />}
-        {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
+        {view === "rope" && loadingRope && !card && <p className="note">{t.loadingRope}</p>}
+        {card && <Ready {...card} onStart={begin} onRules={() => go("help")} />}
         {view === "rope" && mode.rope === "c" && !game && !match && !loadingRope && (
           <Create
             key={prefill}
@@ -406,7 +445,7 @@ function App() {
             onOpen={openKey}
           />
         )}
-        {matchView && match && (
+        {matchView && match && !card && (
           matchDone ? (
             <MatchResult m={match} note={note} onShare={share} onAgain={newCustom} onChange={keepMatch} />
           ) : (
@@ -418,17 +457,18 @@ function App() {
             </>
           )
         )}
-        {game?.kind === "rope" && !loadingRope && (
+        {game?.kind === "rope" && !loadingRope && !card && (
           <Rope
             g={game}
             onChange={update}
             note={note}
             onShare={share}
             onAgain={game.custom ? newCustom : () => open("rope", "n")}
+            onOther={other(game)}
           />
         )}
         {game?.kind === "director" && (
-          <Director g={game} onChange={update} note={note} onShare={share} onAgain={() => open("director", "n")} />
+          <Director g={game} onChange={update} note={note} onShare={share} onAgain={() => open("director", "n")} onOther={other(game)} />
         )}
       </main>
       <nav>

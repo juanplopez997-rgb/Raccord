@@ -3,12 +3,12 @@ import { useEffect, useState } from "react";
 import { filmographies, personName, searchDirectors } from "@/lib/catalog";
 import { directorGiveUp, directorGuess, directorHint, initials, type DirectorGame } from "@/lib/game";
 import { useT } from "@/lib/i18n";
-import Result from "./Result";
+import Result, { type Other } from "./Result";
 import { Lives, Poster } from "./ui";
 
-type Props = { g: DirectorGame; onChange: (g: DirectorGame) => void; note: string; onShare: () => void; onAgain: () => void };
+type Props = { g: DirectorGame; onChange: (g: DirectorGame) => void; note: string; onShare: () => void; onAgain: () => void; onOther?: Other };
 
-export default function Director({ g, onChange, note, onShare, onAgain }: Props) {
+export default function Director({ g, onChange, note, onShare, onAgain, onOther }: Props) {
   const { t } = useT();
   const [query, setQuery] = useState("");
   const [quitting, setQuitting] = useState(false);
@@ -95,6 +95,7 @@ export default function Director({ g, onChange, note, onShare, onAgain }: Props)
           note={note}
           onShare={onShare}
           onAgain={onAgain}
+          onOther={onOther}
         />
       )}
     </>

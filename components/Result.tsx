@@ -13,7 +13,10 @@ type Props = {
   onShare: () => void;
   onAgain: () => void;
   againLabel?: string;
+  /** After a daily: today's other game, while it's still to play. */
+  onOther?: Other;
 };
+export type Other = { name: string; go: () => void };
 
 const CLIMB_DELAY = 450; // the chain lights up first
 /** How long the weirdness takes to climb to w: the rarer the rope, the longer the wait. */
@@ -45,7 +48,7 @@ function useClimb(to: number | undefined, run: boolean) {
     players show off. Everything else stays to one line; the rules live in the help screen.
     Right after a win the weirdness climbs from 0 through the tiers until it lands on this rope's;
     a game opened already finished just shows its result. */
-export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain, againLabel }: Props) {
+export default function Result({ game, eyebrow, title, lostLine, note, onShare, onAgain, againLabel, onOther }: Props) {
   const { t } = useT();
   const r = game.result!;
   const win = game.state === "win";
@@ -95,6 +98,12 @@ export default function Result({ game, eyebrow, title, lostLine, note, onShare, 
         <button className="btn" onClick={onShare}>{note || t.share}</button>
         <button className="btn g" onClick={onAgain}>{againLabel ?? t.playAgain}</button>
       </div>
+      {onOther && (
+        <button className="other" onClick={onOther.go}>
+          <span>{t.nowOther(onOther.name)}</span>
+          <b aria-hidden>→</b>
+        </button>
+      )}
       {game.daily && <p className="nx">{t.nextChallenge} <Countdown /></p>}
     </div>
   );

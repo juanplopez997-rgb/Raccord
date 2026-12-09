@@ -7,11 +7,11 @@ import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
 import Board from "./Board";
-import Result from "./Result";
+import Result, { type Other } from "./Result";
 import { Avatar, Lives, Poster, Stars } from "./ui";
 
 /** onNext: a rope of a match, finished, moves on to the next rope (or the match's result). */
-type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void; onNext?: () => void };
+type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void; onNext?: () => void; onOther?: Other };
 type Peek = { movie: number; x: number; y: number; pinned: boolean };
 
 const idx = (i: number) => ({ "--i": i }) as CSSProperties;
@@ -147,7 +147,7 @@ function Steps({ list }: { list: Step[] }) {
   );
 }
 
-export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Props) {
+export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOther }: Props) {
   const { t } = useT();
   const [query, setQuery] = useState("");
   const [peek, setPeek] = useState<Peek | null>(null);
@@ -497,6 +497,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext }: Pr
               onShare={onShare}
               onAgain={onAgain}
               againLabel={g.custom ? t.rematch : undefined}
+              onOther={onOther}
             />
           )}
           {g.custom && (

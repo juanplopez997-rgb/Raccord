@@ -8,7 +8,7 @@
   --ln2: #456;
   --tx: #def;
   --mu: #9ab;
-  --dim: #678;
+  --dim: #789;
   --g: #00e054;
   --gb: #00ac1c;
   --o: #ff8000;
@@ -488,3 +488,25 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .mine .empty-msg { padding-left: 10px; font-size: 13px; }
 .lnk { background: none; border: 0; padding: 0; font: inherit; color: var(--mu); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .privacy p { margin: 0 0 14px; color: var(--mu); font-size: 15px; }
+
+/* before a rope or match opened from a link: what it is and how it's won, then Start (the clock waits) */
+.ready { padding: 26px 16px 28px; text-align: center; }
+.ready small { display: block; font-size: 13px; color: var(--dim); }
+.ready h2 { margin: 6px 0 18px; font: 600 28px/1.15 var(--serif); color: #fff; text-wrap: balance; }
+.ready .duo { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 18px; }
+.ready .duo > div { width: 124px; }
+.ready .duo .av { width: 84px; height: 84px; font-size: 22px; }
+.ready .duo span { display: block; font-size: 14px; font-weight: 600; color: #fff; }
+.ready .duo i { font-style: normal; font-size: 22px; color: var(--dim); margin-top: -24px; }
+.ready .ropes { text-align: left; margin-bottom: 16px; }
+.ready .ropes li.rest { display: block; padding: 10px 0 0 24px; border: 0; font: italic 15px var(--serif); color: var(--g); }
+.ready .rule { margin: 0 auto; max-width: 320px; font-size: 15px; line-height: 1.45; color: var(--tx); }
+.ready .cnt { margin: 10px 0 0; font-size: 14px; color: var(--g); }
+.ready .btn.wide { margin-top: 20px; padding: 14px; font-size: 13px; }
+.ready .clk { margin: 8px 0 0; font-size: 12px; color: var(--dim); }
+.ready .more { margin: 14px auto 0; }
+
+/* after a daily: the other one, while it's still to play today */
+.res .other { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 20px 0 0; padding: 14px 16px; border: 1px solid var(--ln2); border-radius: 6px; background: var(--sf2); color: #fff; font: 600 15px var(--sans); text-align: left; cursor: pointer; }
+.res .other b { color: var(--g); font-size: 18px; }
+.res .other:focus-visible { outline: 2px solid var(--b); outline-offset: 2px; }
