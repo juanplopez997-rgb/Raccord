@@ -47,11 +47,24 @@ function Synced({ children }: { children: ReactNode }) {
     // first the whole exchange (this device's data goes up, the other devices' comes down), then
     // each save as it happens
     let live = true;
-    syncAll().then((changed) => live && changed && setVersion((v) => v + 1));
+    let last = 0;
+    const pull = () => {
+      last = Date.now();
+      syncAll().then((changed) => live && changed && setVersion((v) => v + 1));
+    };
+    // coming back to a tab left open: bring what the other devices saved since
+    const back = () => {
+      if (document.visibilityState === "visible" && Date.now() - last > 20_000) pull();
+    };
+    pull();
     startSync();
+    document.addEventListener("visibilitychange", back);
+    addEventListener("focus", back);
     return () => {
       live = false;
       stopSync();
+      document.removeEventListener("visibilitychange", back);
+      removeEventListener("focus", back);
     };
   }, [signedIn]);
   const u = data?.user;
