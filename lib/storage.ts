@@ -1,8 +1,15 @@
 import { dayKey, yesterdayKey, type Game, type GameId, type RopeGame } from "./game";
 import type { Match } from "./match";
 
-// Stats live in this browser only. Accounts and a database come later.
-const PREFIX = "dissolve:";
+// Everything lives in this browser. With an account (optional), what's worth keeping is also copied to
+// it, and from it to the player's other devices (see lib/sync).
+export const PREFIX = "dissolve:";
+/** Called after each save, so a signed-in player's account gets the change. */
+let saved: ((key: string, value: unknown) => void) | null = null;
+export const onSaved = (fn: typeof saved) => {
+  saved = fn;
+};
+export const notifySaved = (key: string, value: unknown) => saved?.(key, value);
 function get<T>(key: string, fallback: T): T {
   try {
     const v = localStorage.getItem(PREFIX + key);
@@ -17,6 +24,7 @@ function set(key: string, value: unknown) {
   } catch {
     /* storage unavailable: the game still works, it just doesn't remember */
   }
+  notifySaved(key, value);
 }
 
 export type Stats = { played: number; won: number; streak: number; best: number; last: string | null; dist: number[] };

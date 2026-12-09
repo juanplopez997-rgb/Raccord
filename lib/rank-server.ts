@@ -2,7 +2,8 @@
 // KV_REST_API_URL / KV_REST_API_TOKEN). Never import this from a client component.
 //
 // Per rope key:  lb:<key>   sorted set, lower score = better place; the member is the entry itself (JSON)
-//                lbd:<key>  hash device id -> member, so each device enters a rope once
+//                lbd:<key>  hash player -> member, so each player enters a rope once. The player is
+//                           "u:<account id>" when signed in, else the device's random id.
 
 const url = () => (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)?.trim();
 const token = () => (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
@@ -52,13 +53,25 @@ export function toEntry(b: Record<string, unknown>, match = false): Entry | null
 
 export type Board = { total: number; top: (Entry & { me?: boolean })[]; rank?: number; mine?: Entry };
 
-/** The rope's top 10, how many finished it, and where this device stands. */
-export async function board(key: string, device?: string): Promise<Board> {
-  const [total, top, mine] = (await redis([
-    ["ZCARD", `lb:${key}`],
-    ["ZRANGE", `lb:${key}`, 0, TOP - 1],
-    ["HGET", `lbd:${key}`, device || "-"],
-  ])) as [number, string[], string | null];
+/** Who is asking: the signed-in account ("u:<id>") first, then this device's random id. An entry is
+    found under either; one made before signing in becomes the account's too. */
+export type Ids = string[];
+
+/** This player's entry in a rope's ranking, if any (linking a device's entry to the account). */
+async function mineOf(key: string, ids: Ids): Promise<string | null> {
+  if (!ids.length) return null;
+  const found = (await redis([["HMGET", `lbd:${key}`, ...ids]])) as [(string | null)[]];
+  const mine = found[0].find((x) => x) ?? null;
+  if (mine && ids[0].startsWith("u:") && !found[0][0]) await redis([["HSETNX", `lbd:${key}`, ids[0], mine]]);
+  return mine;
+}
+
+/** The rope's top 10, how many finished it, and where this player stands. */
+export async function board(key: string, ids: Ids = []): Promise<Board> {
+  const [[total, top], mine] = await Promise.all([
+    redis([["ZCARD", `lb:${key}`], ["ZRANGE", `lb:${key}`, 0, TOP - 1]]) as Promise<[number, string[]]>,
+    mineOf(key, ids),
+  ]);
   const out: Board = { total, top: top.map((m) => ({ ...(JSON.parse(m) as Entry), me: m === mine || undefined })) };
   if (mine) {
     const [rank] = (await redis([["ZRANK", `lb:${key}`, mine]])) as [number | null];
@@ -67,17 +80,20 @@ export async function board(key: string, device?: string): Promise<Board> {
   return out;
 }
 
-/** Adds this device's result to a rope's ranking (a device's first result stays: no retries). */
-export async function enter(key: string, device: string, x: Entry): Promise<Board> {
-  const member = JSON.stringify(x);
-  const [isNew] = (await redis([["HSETNX", `lbd:${key}`, device, member]])) as [number];
-  if (isNew)
-    await redis([
-      ["ZADD", `lb:${key}`, score(x), member],
-      ["EXPIRE", `lb:${key}`, TTL],
-      ["EXPIRE", `lbd:${key}`, TTL],
-    ]);
-  return board(key, device);
+/** Adds this player's result to a rope's ranking. The first result stays (no retries), and an account
+    has one entry whatever device it plays on. */
+export async function enter(key: string, ids: Ids, x: Entry): Promise<Board> {
+  if (!(await mineOf(key, ids))) {
+    const member = JSON.stringify(x);
+    const [isNew] = (await redis([["HSETNX", `lbd:${key}`, ids[0], member]])) as [number];
+    if (isNew)
+      await redis([
+        ["ZADD", `lb:${key}`, score(x), member],
+        ["EXPIRE", `lb:${key}`, TTL],
+        ["EXPIRE", `lbd:${key}`, TTL],
+      ]);
+  }
+  return board(key, ids);
 }
 
 /** How many players finished each rope (for the "your ropes" list). */

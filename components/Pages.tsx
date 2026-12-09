@@ -5,6 +5,8 @@ import { LangToggle, useT } from "@/lib/i18n";
 import { CONTACT_EMAIL, SOCIALS, feedbackHref } from "@/lib/site";
 import { useState } from "react";
 import { currentStreak, getStats, todaysResult } from "@/lib/storage";
+import { AccountCard, AccountFooter, useAccount } from "./Account";
+import { MyRopes } from "./Create";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
 
 export const GAMES: Record<GameId, { name: string; cover: string }> = {
@@ -48,6 +50,7 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
       </div>
       <p className="note fbl"><Feedback /></p>
       <Socials />
+      <p className="note fbl"><a href="/privacy">{t.privacy}</a></p>
       {SOURCE === "sample" && (
         <p className="note">Running on the sample catalog. Add a TMDB key and run <code>npm run data</code> to load real films, faces and posters.</p>
       )}
@@ -55,14 +58,17 @@ export function Home({ open, stats }: { open: (id: GameId, mode: "d" | "n") => v
   );
 }
 
-export function Stats({ id, onPick, onOpen }: { id: GameId; onPick: (id: GameId) => void; onOpen: (id: GameId) => void }) {
+export function Stats({ id, onPick, onOpen, onOpenRope }: { id: GameId; onPick: (id: GameId) => void; onOpen: (id: GameId) => void; onOpenRope: (key: string, name: string) => void }) {
   const { t } = useT();
+  // signed in, your ropes show here too: this is your profile
+  const { user } = useAccount();
   const s = getStats(id);
   const max = Math.max(1, ...s.dist);
   const g = todaysResult(id);
   const hi = g ? (g.state === "win" ? g.result!.bucket : 4) : -1;
   return (
     <>
+      <AccountCard />
       <Seg items={IDS.map((k) => [k, GAMES[k].name] as [GameId, string])} on={id} onPick={onPick} />
       <div className="sec">
         <div className="nums">
@@ -97,6 +103,8 @@ export function Stats({ id, onPick, onOpen }: { id: GameId; onPick: (id: GameId)
           <button className={`btn sm${g ? " g" : ""}`} onClick={() => onOpen(id)}>{g ? t.view : t.play}</button>
         </div>
       </div>
+      {user && <MyRopes onOpen={onOpenRope} />}
+      <AccountFooter />
     </>
   );
 }

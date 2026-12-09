@@ -13,6 +13,7 @@ import { MatchResult, Progress } from "./Match";
 import ModePicker from "./ModePicker";
 import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Rope from "./Rope";
+import { AccountProvider, takeSigninBack } from "./Account";
 import { Icon, Seg } from "./ui";
 
 type View = "home" | GameId | "stats" | "help" | "intro";
@@ -30,10 +31,12 @@ const ONLY_KEY = "dissolve:ropeOnly";
 /** Where a free rope is set aside while you play another mode: film scope plus who can link. */
 const modeKey = (ar: boolean | undefined, only: Only | 0 | undefined) => `${ar ? "ar" : "all"}${only || ""}`;
 
-export default function Root() {
+export default function Root({ accounts = false }: { accounts?: boolean }) {
   return (
     <LangProvider>
-      <App />
+      <AccountProvider on={accounts}>
+        <App />
+      </AccountProvider>
     </LangProvider>
   );
 }
@@ -163,7 +166,15 @@ function App() {
     window.scrollTo(0, 0);
   };
 
+  /** Opens one of your ropes or matches from a list (its key, as in the link). */
+  const openKey = (key: string, name: string) => {
+    if (key.includes(".")) return playMatch(key, name);
+    const k = parseRopeKey(key);
+    if (k) playCustom(...k, name);
+  };
+
   useEffect(() => {
+    const back = takeSigninBack(); // back from Google: reopen the screen the player signed in from
     const params = new URLSearchParams(location.search);
     if (params.has("p")) {
       playMatch(params.get("p") ?? "", params.get("n") ?? "");
@@ -188,6 +199,16 @@ function App() {
       if (o === 1 || o === 2) setOnly(o);
     } catch {
       /* storage blocked */
+    }
+    if (back === "stats" || back === "create") {
+      markHelpSeen();
+      if (back === "stats") setView("stats");
+      else {
+        setView("rope");
+        setMode((prev) => ({ ...prev, rope: "c" }));
+      }
+      setReady(true);
+      return;
     }
     if (!seenHelp() || location.hash === "#intro") {
       markHelpSeen();
@@ -348,7 +369,7 @@ function App() {
         {error && <p className="note">{error === BAD_ROPE ? t.badRope : error === BAD_MATCH ? t.badMatch : error}</p>}
         {view === "home" && <Home open={open} stats={(id) => { setStatsFor(id); go("stats"); }} />}
         {view === "help" && <Help onStart={() => go("home")} />}
-        {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} />}
+        {view === "stats" && <Stats id={statsFor} onPick={setStatsFor} onOpen={(id) => open(id, "d")} onOpenRope={openKey} />}
         {view === "rope" && mode.rope === "f" && <ModePicker ar={arScope} only={only} onAr={pickScope} onOnly={pickOnly} />}
         {view === "rope" && loadingRope && <p className="note">{t.loadingRope}</p>}
         {view === "rope" && mode.rope === "c" && !game && !match && !loadingRope && (
@@ -358,11 +379,7 @@ function App() {
             initialKind={createKind}
             onPlay={(a, b, noHints, name) => playCustom(a, b, noHints, name, true)}
             onPlayMatch={(key, name) => playMatch(key, name, true)}
-            onOpen={(key, name) => {
-              if (key.includes(".")) return playMatch(key, name);
-              const k = parseRopeKey(key);
-              if (k) playCustom(...k, name);
-            }}
+            onOpen={openKey}
           />
         )}
         {matchView && match && (

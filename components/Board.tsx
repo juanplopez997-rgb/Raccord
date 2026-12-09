@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { clock } from "@/lib/game";
 import { useT } from "@/lib/i18n";
+import { Nudge } from "./Account";
 import { enterBoard, getBoard, NICK_MAX, savedNick, type Board as Data, type Entry, type Score } from "@/lib/rank";
 
 const TOP = 10;
@@ -102,6 +103,7 @@ export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, plac
       {b && b.total > 1 && <p className="cap1 tb">{tiebreak}</p>}
       {err && <p className="cap1 warn">{t.rankError}</p>}
       {b && <button className="more" onClick={load}>{t.refresh} ↻</button>}
+      {b && (b.rank || canEnter) && <Nudge className="after">{t.nudgeResult}</Nudge>}
     </div>
   );
 }

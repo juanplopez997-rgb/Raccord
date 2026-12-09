@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { authOn } from "@/auth";
 import App from "@/components/App";
 import { hasTmdb, tmdb, type TmdbPerson } from "@/lib/tmdb-server";
 
@@ -46,5 +47,5 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
 }
 
 export default function Page() {
-  return <App />;
+  return <App accounts={authOn()} />;
 }

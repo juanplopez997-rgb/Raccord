@@ -1,13 +1,14 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { loadExtra, people, personName, type Person } from "@/lib/catalog";
 import { NAME_MAX, cleanName, ensurePerson, ropeKey, ropeLink } from "@/lib/custom";
 import { MATCH_MAX, MATCH_MIN, matchKey, matchLink, matchOver, matchTotals, type Match } from "@/lib/match";
-import { getCounts } from "@/lib/rank";
+import { getBoard, getCounts, type Board } from "@/lib/rank";
 import { addMade, loadMade, playedCustom, playedMatches } from "@/lib/storage";
-import { newRope, shortestPath, type RopeGame } from "@/lib/game";
+import { clock, newRope, shortestPath, type RopeGame } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
+import { Nudge, useAccount } from "./Account";
 import { Avatar } from "./ui";
 
 /** A match's key has a dot between ropes; a rope's never does. */
@@ -65,23 +66,59 @@ function ActorPicker({ label, value, onPick }: { label: string; value: Person | 
   }
 }
 
-/** The ropes and matches this device created or played, newest first, with how many finished each one. */
-function MyRopes({ onOpen }: { onOpen: (key: string, name: string) => void }) {
+/** One of your ropes' or matches' ranking, opened in the list: the top three and how many more. */
+function MiniBoard({ k }: { k: string }) {
   const { t } = useT();
-  type Item = { k: string; n?: string; a: [string, string]; at: number; ropes?: number; g?: RopeGame; m?: Match };
-  const [list] = useState(() => {
+  const [b, setB] = useState<Board | null | undefined>(undefined);
+  useEffect(() => {
+    getBoard(k).then(setB, () => setB(null));
+  }, [k]);
+  if (b === undefined) return <p className="empty-msg">{t.loadingRank}</p>;
+  if (!b || !b.top.length) return <p className="empty-msg">{t.rankEmpty}</p>;
+  const top = b.top.slice(0, 3);
+  return (
+    <ol className="lb mini">
+      {top.map((x, i) => (
+        <li key={x.e} className={x.me ? "me" : ""}>
+          <span className="p">{i + 1}</span>
+          <span className="nm"><b>{x.n}</b>{x.h > 0 && <i>{t.plusHints(x.h)}</i>}</span>
+          <span>{x.f}</span>
+          <span>{x.w}</span>
+          <span>{clock(x.t)}</span>
+        </li>
+      ))}
+      {b.total > top.length && <li className="gap">{t.moreRows(b.total - top.length)}</li>}
+    </ol>
+  );
+}
+
+/** The ropes and matches you created or played (on this device, or on any with an account), newest
+    first: your result and place in each, and for the ones you made, how many played and their ranking. */
+export function MyRopes({ onOpen, signinBack }: { onOpen: (key: string, name: string) => void; signinBack?: string }) {
+  const { t } = useT();
+  const { version, user } = useAccount();
+  type Item = { k: string; n?: string; a: [string, string]; at: number; ropes?: number; g?: RopeGame; m?: Match; made?: boolean };
+  const list = useMemo(() => {
+    const made = loadMade();
+    const madeKeys = new Set(made.map((x) => x.k));
     const played: Item[] = playedCustom().map((g) => ({ k: g.custom!, n: g.name, a: g.names ?? [personName(g.start), personName(g.target)], at: g.startedAt ?? 0, g }));
     const matches: Item[] = playedMatches().map((m) => ({ k: m.key, n: m.name, a: [personName(m.pairs[0][0]), personName(m.pairs[0][1])], at: m.startedAt, ropes: m.pairs.length, m }));
     const seen = new Set([...played, ...matches].map((x) => x.k));
-    return [...played, ...matches, ...loadMade().filter((x) => !seen.has(x.k)).map(({ m, ...x }): Item => ({ ...x, ropes: m }))]
-      .sort((x, y) => y.at - x.at)
-      .slice(0, 15);
-  });
+    return [...played, ...matches, ...made.filter((x) => !seen.has(x.k)).map(({ m, ...x }): Item => ({ ...x, ropes: m }))]
+      .map((x) => ({ ...x, made: madeKeys.has(x.k) }))
+      .sort((x, y) => y.at - x.at);
+    // version: the account brought data from other devices
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
+  const [all, setAll] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [copied, setCopied] = useState("");
+  const [open, setOpen] = useState("");
+  const shown = all ? list : list.slice(0, 15);
   useEffect(() => {
-    getCounts(list.map((r) => r.k)).then(setCounts);
-  }, [list]);
+    getCounts(shown.map((r) => r.k)).then(setCounts);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [list, all]);
   if (!list.length) return null;
   const copy = async (k: string, n?: string) => {
     const link = isMatchKey(k) ? matchLink(location.origin, k, n) : ropeLink(location.origin, k, n);
@@ -94,28 +131,38 @@ function MyRopes({ onOpen }: { onOpen: (key: string, name: string) => void }) {
   };
   return (
     <div className="sec mine">
-      <div className="h">{t.myRopes}</div>
-      {list.map(({ k, n, a, ropes, g, m }) => {
+      <div className="h">{t.myRopes}{user && <span>{t.syncedMany}</span>}</div>
+      <Nudge back={signinBack}>{t.nudgeMine}</Nudge>
+      {shown.map(({ k, n, a, ropes, g, m, made }) => {
         const status = ropes
           ? !m ? t.notStarted : !matchOver(m) ? t.inProgress : t.films(matchTotals(m).films)
           : !g ? t.notStarted : g.state === "play" ? t.inProgress : g.state === "win" ? t.films(g.chain.length) : "✕";
         const at = g?.place ?? m?.place;
-        const place = at ? t.placeShort(at[0], at[1]) : counts[k] ? t.players(counts[k]) : "";
+        const place = at ? t.placeShort(at[0], at[1]) : made && counts[k] ? t.playedBy(counts[k]) : counts[k] ? t.players(counts[k]) : "";
         const what = ropes ? t.matchOf(ropes) : `${a[0]} → ${a[1]}`;
         return (
-          <div key={k} className="row">
-            <button className="opt" onClick={() => onOpen(k, n ?? "")}>
-              <span className="l">
-                <span>
-                  <b>{n || what}</b>
-                  <small>{n ? `${what} · ` : ""}{status}{place ? ` · ${place}` : ""}</small>
+          <div key={k}>
+            <div className="row">
+              <button className="opt" onClick={() => onOpen(k, n ?? "")}>
+                <span className="l">
+                  <span>
+                    <b>{n || what}{made && <i className="tag">{t.madeByYou}</i>}</b>
+                    <small>{n ? `${what} · ` : ""}{status}{place ? ` · ${place}` : ""}</small>
+                  </span>
                 </span>
-              </span>
-            </button>
-            <button className="btn g sm" onClick={() => copy(k, n)}>{copied === k ? "✓" : t.copyShort}</button>
+              </button>
+              {made && (
+                <button className="btn g sm" aria-expanded={open === k} onClick={() => setOpen(open === k ? "" : k)}>
+                  {t.rankingShort}{open === k ? " ▴" : ""}
+                </button>
+              )}
+              <button className="btn g sm" onClick={() => copy(k, n)}>{copied === k ? "✓" : t.copyShort}</button>
+            </div>
+            {open === k && <MiniBoard k={k} />}
           </div>
         );
       })}
+      {!all && list.length > shown.length && <button className="more" onClick={() => setAll(true)}>{t.showAll} ({list.length})</button>}
     </div>
   );
 }
@@ -312,7 +359,7 @@ export default function Create({ onPlay, onPlayMatch, onOpen, initialName = "", 
           </div>
         </div>
       )}
-      <MyRopes onOpen={onOpen} />
+      <MyRopes onOpen={onOpen} signinBack="create" />
     </div>
   );
 }

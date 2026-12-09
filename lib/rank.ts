@@ -1,5 +1,7 @@
-// Client side of the custom-rope and match rankings (see lib/rank-server.ts). No accounts: a random id
-// per device keeps one entry per rope or match, and the last nickname used is remembered.
+// Client side of the custom-rope and match rankings (see lib/rank-server.ts). A random id per device
+// keeps one entry per rope or match (one per account when signed in: the server knows from the
+// session cookie), and the last nickname used is remembered.
+import { notifySaved } from "./storage";
 
 export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string; me?: boolean };
 export type Board = { total: number; top: Entry[]; rank?: number; mine?: Entry };
@@ -40,6 +42,7 @@ export async function getBoard(key: string): Promise<Board | null> {
 
 export async function enterBoard(key: string, s: Score, nick: string): Promise<Board | null> {
   write(NICK, nick);
+  notifySaved("nick", nick);
   const r = await fetch("/api/rank", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
