@@ -193,6 +193,10 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .steps em { font: italic 400 15px var(--serif); color: var(--g); }
 
 /* stats */
+/* in Rope's stats: all ropes, only the dailies, or only the challenges */
+.scope { display: flex; justify-content: center; gap: 22px; margin: 4px 16px 0; }
+.scope button { border: 0; background: none; padding: 6px 0 5px; font-size: 14px; font-weight: 600; color: var(--dim); cursor: pointer; border-bottom: 2px solid transparent; }
+.scope button.on { color: #fff; border-bottom-color: var(--g); }
 .nums { display: flex; text-align: center; }
 .nums div { flex: 1; border-left: 1px solid var(--ln2); }
 .nums div:first-child { border: 0; }

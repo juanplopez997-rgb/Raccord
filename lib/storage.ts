@@ -116,5 +116,27 @@ export function playedMatches(): Match[] {
   return out.sort((a, b) => b.startedAt - a.startedAt);
 }
 
+/** How the player does in challenges (custom ropes and every rope of a match), worked out from the games
+    kept per link, so it counts everything already played. Free play stays out: a rope you can't solve
+    can be shuffled away, which would make the numbers look better than they are. */
+export type ChallengeStats = { played: number; won: number; dist: number[]; weird: number | null; place: number | null };
+export function challengeStats(): ChallengeStats {
+  const done = (g: RopeGame) => g.state !== "play" && !!g.result;
+  const customs = playedCustom().filter(done);
+  const matches = playedMatches();
+  const ropes = [...customs, ...matches.flatMap((m) => m.ropes.filter(done))];
+  const dist = [0, 0, 0, 0, 0];
+  for (const g of ropes) dist[g.state === "win" ? Math.min(g.result!.bucket, 3) : 4]++;
+  const weirds = ropes.flatMap((g) => (g.state === "win" && g.result!.weird !== undefined ? [g.result!.weird] : []));
+  const places = [...customs.map((g) => g.place?.[0]), ...matches.map((m) => m.place?.[0])].filter((p): p is number => !!p);
+  return {
+    played: ropes.length,
+    won: ropes.filter((g) => g.state === "win").length,
+    dist,
+    weird: weirds.length ? Math.round(weirds.reduce((a, b) => a + b, 0) / weirds.length) : null,
+    place: places.length ? Math.min(...places) : null,
+  };
+}
+
 export const seenHelp = () => get("seenHelp", false);
 export const markHelpSeen = () => set("seenHelp", true);

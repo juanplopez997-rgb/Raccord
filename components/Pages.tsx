@@ -4,7 +4,7 @@ import { dayNumber, type GameId } from "@/lib/game";
 import { LangToggle, useT } from "@/lib/i18n";
 import { CONTACT_EMAIL, SOCIALS, feedbackHref } from "@/lib/site";
 import { useState } from "react";
-import { currentStreak, getStats, todaysResult } from "@/lib/storage";
+import { challengeStats, currentStreak, getStats, todaysResult } from "@/lib/storage";
 import { AccountCard, AccountFooter, useAccount } from "./Account";
 import { MyRopes } from "./Create";
 import { Avatar, Countdown, Poster, Seg, Stars } from "./ui";
@@ -14,6 +14,8 @@ export const GAMES: Record<GameId, { name: string; cover: string }> = {
   director: { name: "Director", cover: "/covers/director.jpg" },
 };
 const IDS: GameId[] = ["rope", "director"];
+/** Which ropes the stats count: everything, the dailies, or the challenges (custom ropes and matches). */
+type Scope = "all" | "daily" | "challenges";
 
 function Status({ id }: { id: GameId }) {
   const { t } = useT();
@@ -62,24 +64,51 @@ export function Stats({ id, onPick, onOpen, onOpenRope }: { id: GameId; onPick: 
   const { t } = useT();
   // signed in, your ropes show here too: this is your profile
   const { user } = useAccount();
-  const s = getStats(id);
+  const [pick, setPick] = useState<Scope>("all");
+  const daily = getStats(id);
+  // Rope also has challenges (custom ropes and matches); with any played, they can be shown apart or together
+  const ch = id === "rope" ? challengeStats() : null;
+  const scope: Scope = ch?.played ? pick : "daily";
+  const s =
+    scope === "daily" || !ch ? daily
+    : scope === "challenges" ? ch
+    : { played: daily.played + ch.played, won: daily.won + ch.won, dist: daily.dist.map((v, i) => v + ch.dist[i]) };
   const max = Math.max(1, ...s.dist);
   const g = todaysResult(id);
-  const hi = g ? (g.state === "win" ? g.result!.bucket : 4) : -1;
+  const hi = scope !== "challenges" && g ? (g.state === "win" ? g.result!.bucket : 4) : -1;
+  const pct = (won: number, played: number) => `${played ? Math.round((100 * won) / played) : 0}%`;
   return (
     <>
       <AccountCard />
       <Seg items={IDS.map((k) => [k, GAMES[k].name] as [GameId, string])} on={id} onPick={onPick} />
+      {ch?.played ? (
+        <div className="scope" role="group" aria-label={t.statsScope}>
+          {(["all", "daily", "challenges"] as Scope[]).map((k) => (
+            <button key={k} className={k === scope ? "on" : ""} aria-pressed={k === scope} onClick={() => setPick(k)}>
+              {t.scopes[k]}
+            </button>
+          ))}
+        </div>
+      ) : null}
       <div className="sec">
         <div className="nums">
           <div><b>{s.played}</b><span>{t.played}</span></div>
-          <div><b>{s.played ? Math.round((100 * s.won) / s.played) : 0}%</b><span>{t.won}</span></div>
-          <div><b>{currentStreak(s)}</b><span>{t.streakShort}</span></div>
-          <div><b>{s.best}</b><span>{t.best}</span></div>
+          <div><b>{pct(s.won, s.played)}</b><span>{t.won}</span></div>
+          {scope === "challenges" && ch ? (
+            <>
+              <div><b>{ch.weird ?? "–"}</b><span>{t.weirdAvg}</span></div>
+              <div><b>{ch.place ? t.ordinal(ch.place) : "–"}</b><span>{t.bestPlace}</span></div>
+            </>
+          ) : (
+            <>
+              <div><b>{currentStreak(daily)}</b><span>{t.streakShort}</span></div>
+              <div><b>{daily.best}</b><span>{t.best}</span></div>
+            </>
+          )}
         </div>
       </div>
       <div className="sec pt4">
-        <div className="h">{t.distribution} <b>{t.dailies(s.played)}</b></div>
+        <div className="h">{t.distribution} <b>{scope === "daily" ? t.dailies(s.played) : t.ropesN(s.played)}</b></div>
         <div className="hist">
           {s.dist.map((v, i) => (
             <div key={i} className={i === hi ? "hi" : ""}>
@@ -90,7 +119,7 @@ export function Stats({ id, onPick, onOpen, onOpenRope }: { id: GameId; onPick: 
         </div>
         <div className="hl">{t.games[id].dist.map((l) => <span key={l}>{l}</span>)}</div>
       </div>
-      <div className="sec pt4">
+      {scope !== "challenges" && <div className="sec pt4">
         <div className="h">{t.today}</div>
         <div className="today">
           {g ? (
@@ -102,7 +131,7 @@ export function Stats({ id, onPick, onOpen, onOpenRope }: { id: GameId; onPick: 
           )}
           <button className={`btn sm${g ? " g" : ""}`} onClick={() => onOpen(id)}>{g ? t.view : t.play}</button>
         </div>
-      </div>
+      </div>}
       {user && <MyRopes onOpen={onOpenRope} />}
       <AccountFooter />
     </>
