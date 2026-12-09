@@ -6,6 +6,7 @@ import { PENALTY, ropeScore } from "@/lib/match";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
+import { packPath } from "@/lib/rank";
 import Board from "./Board";
 import Result, { type Other } from "./Result";
 import { Avatar, Lives, Poster, Stars, Steps } from "./ui";
@@ -491,7 +492,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOt
             <Board
               rk={g.custom}
               // games finished before rankings existed have no time, so they can't be ranked fairly
-              score={won && g.result?.ms !== undefined ? { films: rankedFilms(g), weird: g.result.weird ?? 0, ms: g.result.ms, hints: g.hints } : null}
+              score={won && g.result?.ms !== undefined ? { films: rankedFilms(g), weird: g.result.weird ?? 0, ms: g.result.ms, hints: g.hints, path: packPath([g.chain]) } : null}
               ranked={!!g.ranked}
               lost={!won}
               tiebreak={g.noHints ? t.tiebreakShort : `${t.tiebreakShort} ${t.hintRule}`}

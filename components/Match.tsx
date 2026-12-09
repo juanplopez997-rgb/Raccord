@@ -4,6 +4,7 @@ import { ensureSteps } from "@/lib/custom";
 import { clock } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 import { PENALTY, matchTotals, pairNames, ropeScore, type Match } from "@/lib/match";
+import { packPath } from "@/lib/rank";
 import Board from "./Board";
 import { Steps } from "./ui";
 
@@ -93,7 +94,8 @@ export function MatchResult({ m, note, onShare, onAgain, onChange }: Props) {
       </div>
       <Board
         rk={m.key}
-        score={{ films: tot.films, weird: tot.weird, ms: tot.ms, hints: tot.hints }}
+        score={{ films: tot.films, weird: tot.weird, ms: tot.ms, hints: tot.hints, path: packPath(m.pairs.map((_, i) => m.ropes[i]?.chain ?? [])) }}
+        pairs={names}
         ranked={!!m.ranked}
         tiebreak={m.noHints ? t.matchTiebreak : `${t.matchTiebreak} ${t.hintRule}`}
         place={m.place}

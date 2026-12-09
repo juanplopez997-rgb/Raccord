@@ -1,12 +1,22 @@
 // Client side of the custom-rope and match rankings (see lib/rank-server.ts). A random id per device
 // keeps one entry per rope or match (one per account when signed in: the server knows from the
 // session cookie), and the last nickname used is remembered.
+import type { Step } from "./game";
 import { notifySaved } from "./storage";
 
-export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string; me?: boolean };
+/** p: the films this entry used can be seen (entries from before that was kept have none). */
+export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string; p?: 1; me?: boolean };
 export type Board = { total: number; top: Entry[]; rank?: number; mine?: Entry };
-/** What a finished rope or match sends: films, weirdness, ms, hints. */
-export type Score = { films: number; weird: number; ms: number; hints: number };
+/** What a finished rope or match sends: films, weirdness, ms, hints, and the films used (see packPath). */
+export type Score = { films: number; weird: number; ms: number; hints: number; path?: string };
+
+/** The films used in each rope, as the ranking keeps them: "|" between ropes, "," between steps. */
+export const packPath = (ropes: Step[][]) => ropes.map((c) => c.map((s) => `${s.from}.${s.movie}.${s.to}`).join(",")).join("|");
+const stepsOf = (path: string): Step[][] =>
+  path.split("|").map((r) => (r ? r.split(",").map((s) => {
+    const [from, movie, to] = s.split(".").map(Number);
+    return { from, movie, to };
+  }) : []));
 
 const DEVICE = "dissolve:device", NICK = "dissolve:nick";
 const read = (k: string) => {
@@ -73,6 +83,15 @@ export async function enterBoard(key: string, s: Score, nick: string): Promise<B
   if (r.status === 503) return null;
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
+}
+
+/** The films another player used, rope by rope: only for players in that ranking themselves.
+    null: none were kept for that entry. */
+export async function getPath(key: string, entry: string): Promise<Step[][] | null> {
+  const r = await fetch(`/api/rank?key=${key}&device=${deviceId()}&path=${entry}`, { cache: "no-store" });
+  if (!r.ok) throw new Error(String(r.status));
+  const { path } = (await r.json()) as { path: string };
+  return path ? stepsOf(path) : null;
 }
 
 /** How many finished each rope or match; empty when rankings aren't available. */

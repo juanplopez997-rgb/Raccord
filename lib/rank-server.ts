@@ -4,6 +4,8 @@
 // Per rope key:  lb:<key>   sorted set, lower score = better place; the member is the entry itself (JSON)
 //                lbd:<key>  hash player -> member, so each player enters a rope once. The player is
 //                           "u:<account id>" when signed in, else the device's random id.
+//                lbp:<key>  hash entry id -> the films used (see cleanPath), shown only to players
+//                           who are in the ranking themselves, so it can't spoil the rope.
 
 const url = () => (process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL)?.trim();
 const token = () => (process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN)?.trim();
@@ -24,8 +26,9 @@ export async function redis(cmds: (string | number)[][]): Promise<unknown[]> {
   });
 }
 
-/** n: nickname, f: films (each hint already counted as one), w: weirdness, t: ms, h: hints, e: entry id */
-export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string };
+/** n: nickname, f: films (each hint already counted as one), w: weirdness, t: ms, h: hints, e: entry id,
+    p: the films used were kept (entries from before that have none) */
+export type Entry = { n: string; f: number; w: number; t: number; h: number; e: string; p?: 1 };
 
 /** A rope's key, or a match's (several ropes joined by dots: see lib/match). */
 export const KEY_RE = /^\d{1,9}-\d{1,9}(-0)?$/;
@@ -49,6 +52,18 @@ export function toEntry(b: Record<string, unknown>, match = false): Entry | null
   const ropes = match ? 10 : 1;
   if (!n || !int(f, 1, 43 * ropes) || !int(w, 0, 100) || !int(t, 0, 365 * 864e5) || !int(h, 0, 3 * ropes)) return null;
   return { n, f, w, t, h, e: crypto.randomUUID().slice(0, 8) };
+}
+
+const ROPE_PATH = /^(\d{1,9}\.\d{1,9}\.\d{1,9}(,\d{1,9}\.\d{1,9}\.\d{1,9}){0,49})?$/;
+const ENTRY_RE = /^[a-f0-9-]{8}$/;
+
+/** The films a player used, as sent: one rope per key pair, "|" between ropes, "," between steps,
+    each step "<from>.<film>.<to>". "" if it doesn't fit the key. */
+export function cleanPath(v: unknown, key: string): string {
+  if (typeof v !== "string" || v.length > 12_000) return "";
+  const ropes = v.split("|");
+  const pairs = key.split(".").filter((p) => p !== "0").length;
+  return ropes.length === pairs && ropes.every((r) => ROPE_PATH.test(r)) && ropes.some(Boolean) ? v : "";
 }
 
 export type Board = { total: number; top: (Entry & { me?: boolean })[]; rank?: number; mine?: Entry };
@@ -82,8 +97,9 @@ export async function board(key: string, ids: Ids = []): Promise<Board> {
 
 /** Adds this player's result to a rope's ranking. The first result stays (no retries), and an account
     has one entry whatever device it plays on. */
-export async function enter(key: string, ids: Ids, x: Entry): Promise<Board> {
+export async function enter(key: string, ids: Ids, x: Entry, path = ""): Promise<Board> {
   if (!(await mineOf(key, ids))) {
+    if (path) x = { ...x, p: 1 };
     const member = JSON.stringify(x);
     const [isNew] = (await redis([["HSETNX", `lbd:${key}`, ids[0], member]])) as [number];
     if (isNew)
@@ -91,9 +107,17 @@ export async function enter(key: string, ids: Ids, x: Entry): Promise<Board> {
         ["ZADD", `lb:${key}`, score(x), member],
         ["EXPIRE", `lb:${key}`, TTL],
         ["EXPIRE", `lbd:${key}`, TTL],
+        ...(path ? [["HSET", `lbp:${key}`, x.e, path], ["EXPIRE", `lbp:${key}`, TTL]] : []),
       ]);
   }
   return board(key, ids);
+}
+
+/** Another entry's films: only for a player who is in this ranking too (null: not yet; "": not kept). */
+export async function pathOf(key: string, ids: Ids, e: string): Promise<string | null> {
+  if (!ENTRY_RE.test(e) || !(await mineOf(key, ids))) return null;
+  const [path] = (await redis([["HGET", `lbp:${key}`, e]])) as [string | null];
+  return path ?? "";
 }
 
 /** How many players finished each rope (for the "your ropes" list). */
