@@ -1,4 +1,4 @@
-import { dayKey, yesterdayKey, type Game, type GameId, type RopeGame } from "./game";
+import { dayKey, dayKeyOf, yesterdayKey, type Game, type GameId, type RopeGame } from "./game";
 import type { Match } from "./match";
 
 // Everything lives in this browser. With an account (optional), what's worth keeping is also copied to
@@ -45,27 +45,32 @@ export const todaysResult = (id: GameId): Game | null => {
   const done = get<Saved | null>("day:" + id, null);
   return done && done.day === dayKey() ? done.game : null;
 };
-export const saveProgress = (g: Game) => set("cur:" + g.kind, { day: dayKey(), game: g });
+/** The day a daily belongs to: the one it was dealt on, even if it's played past midnight. */
+const dayOf = (g: Game) => (g.num ? dayKeyOf(g.num) : dayKey());
+export const saveProgress = (g: Game) => set("cur:" + g.kind, { day: dayOf(g), game: g });
 
-/** Records a finished daily game once. Returns the game marked as saved. */
+/** Records a finished daily game once, for the day it belongs to. Returns the game marked as saved. */
 export function recordDaily(g: Game): Game {
   if (!g.daily || g.saved || g.state === "play" || !g.result) return g;
+  const day = dayOf(g);
   const s = { ...getStats(g.kind) };
   s.dist = [...s.dist];
   s.played++;
+  // the streak moves only forward in time (a daily can't be recorded after a later one, but be safe)
+  const latest = !s.last || day > s.last;
   if (g.state === "win") {
     s.won++;
-    s.streak = s.last === yesterdayKey() ? s.streak + 1 : 1;
+    if (latest) s.streak = s.last === (g.num ? dayKeyOf(g.num - 1) : yesterdayKey()) ? s.streak + 1 : 1;
     s.best = Math.max(s.best, s.streak);
     s.dist[g.result.bucket]++;
   } else {
-    s.streak = 0;
+    if (latest) s.streak = 0;
     s.dist[4]++;
   }
-  s.last = dayKey();
+  if (latest) s.last = day;
   const saved = { ...g, saved: true };
   set("stats:" + g.kind, s);
-  set("day:" + g.kind, { day: dayKey(), game: saved });
+  set("day:" + g.kind, { day, game: saved });
   set("cur:" + g.kind, null);
   return saved;
 }

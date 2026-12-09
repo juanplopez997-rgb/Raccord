@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type Only, type RopeGame } from "@/lib/game";
+import { dayNumber, newCustomRope, newDirector, newRope, shareText, type DirectorGame, type Game, type GameId, type Only, type RopeGame } from "@/lib/game";
 import { LangProvider, LangToggle, useT } from "@/lib/i18n";
 import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
@@ -218,7 +218,30 @@ function App() {
     setReady(true);
   }, []);
 
+  // The phone's back button. Screens aren't pages, so without this, back left Raccord from any screen.
+  // Away from home there is one step in the browser's history: back returns home, and back from home
+  // leaves as usual. (Arriving by a rope's link adds no step: back from there returns to the chat.)
+  const away = useRef(false);
+  useEffect(() => {
+    const onBack = () => {
+      away.current = false;
+      setView("home");
+      setNote("");
+      if (location.search) history.replaceState(null, "", location.pathname);
+      window.scrollTo(0, 0);
+    };
+    addEventListener("popstate", onBack);
+    return () => removeEventListener("popstate", onBack);
+  }, []);
+
   const go = (v: View) => {
+    if (v !== "home" && v !== "intro" && !away.current) {
+      history.pushState(null, "", location.href);
+      away.current = true;
+    } else if (v === "home" && away.current) {
+      away.current = false;
+      history.back(); // drop the step, so back from home leaves
+    }
     setView(v);
     setNote("");
     window.scrollTo(0, 0);
@@ -245,7 +268,8 @@ function App() {
     }
     try {
       const slot = { ...slots[id] } as { d?: Game; f?: Game };
-      if (m === "d" && !slot.d) slot.d = loadDaily(id) ?? make(id, true);
+      // a daily finished past midnight is yesterday's: opening the daily deals today's
+      if (m === "d" && (!slot.d || (slot.d.state !== "play" && slot.d.num !== dayNumber()))) slot.d = loadDaily(id) ?? make(id, true);
       const cur = id === "rope" ? (slot.f as RopeGame | undefined) : undefined;
       const wrongMode = !!cur && modeKey(cur.ar, cur.only) !== modeKey(ar, o);
       if (m === "f" && cur && wrongMode) {

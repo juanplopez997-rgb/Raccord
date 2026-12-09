@@ -14,6 +14,12 @@ export const dayNumber = () => {
   const d = new Date();
   return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - EPOCH) / 864e5) + 1;
 };
+/** The day a daily game belongs to, from its number, written as dayKey writes it. A daily started before
+    midnight and finished after it still counts for its own day. */
+export const dayKeyOf = (num: number) => {
+  const d = new Date(EPOCH + (num - 1) * 864e5);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+};
 const daySeed = () => {
   const d = new Date();
   return d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate();
