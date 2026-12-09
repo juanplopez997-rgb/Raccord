@@ -23,13 +23,22 @@ type Placed = { ranked?: boolean; place?: [number, number] };
 const obj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 const len = (v: unknown) => (Array.isArray(v) ? v.length : 0);
 
-/** How far a custom rope or match got: a finished one beats one in play, then the one with more moves. */
+/** How far a custom rope or match got: a finished one beats one in play, then the one with more moves.
+    Two finished ones are a tie, whatever their films: the first result stands. */
 function progress(k: string, v: Obj): number {
-  if (k.startsWith("custom:")) return (v.state !== "play" ? 1e6 : 0) + len(v.chain);
+  if (k.startsWith("custom:")) return v.state !== "play" ? 1e6 : len(v.chain);
+  if (v.done) return 1e6;
   const ropes = Array.isArray(v.ropes) ? (v.ropes as Obj[]) : [];
   const last = ropes[ropes.length - 1];
-  return (v.done ? 1e6 : 0) + ropes.length * 1e3 + (last ? (last.state !== "play" ? 500 : 0) + len(last.chain) : 0);
+  return ropes.length * 1e3 + (last ? (last.state !== "play" ? 500 : 0) + len(last.chain) : 0);
 }
+
+/** A custom rope's or match's key ("custom:…", "match:…"), as kept by the account. */
+export const isGameKey = (k: string) => k.startsWith("custom:") || k.startsWith("match:");
+
+/** Whether copy a of a custom rope or match got further than copy b (finished on another device, say). */
+export const further = (k: string, a: unknown, b: unknown) =>
+  obj(a) && (!obj(b) || progress(k, a) > progress(k, b));
 
 /** Joins the account's copy (a) with the one a device sends (b). The result is what both keep. */
 export function merge(k: string, a: unknown, b: unknown): unknown {

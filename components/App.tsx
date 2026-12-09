@@ -6,6 +6,7 @@ import { SITE_URL } from "@/lib/site";
 import { argentinePool, loadExtra } from "@/lib/catalog";
 import { cleanName, ensurePerson, parseRopeKey, ropeKey, ropeLink } from "@/lib/custom";
 import { matchLink, matchOver, matchRope, matchShareText, newMatch, type Match } from "@/lib/match";
+import { further } from "@/lib/sync-merge";
 import { loadCustom, loadDaily, loadMatch, markHelpSeen, recordDaily, saveCustom, saveMatch, saveProgress, seenHelp, todaysResult } from "@/lib/storage";
 import Create from "./Create";
 import Director from "./Director";
@@ -15,7 +16,7 @@ import { GAMES, Help, Home, Intro, Stats } from "./Pages";
 import Ready from "./Ready";
 import type { Other } from "./Result";
 import Rope from "./Rope";
-import { AccountProvider, takeSigninBack } from "./Account";
+import { AccountProvider, takeSigninBack, useAccount } from "./Account";
 import { Icon, Seg } from "./ui";
 
 type View = "home" | GameId | "stats" | "help" | "intro";
@@ -230,6 +231,18 @@ function App() {
     }
     setReady(true);
   }, []);
+
+  // A link opened on a device that hadn't played it yet, while the account's data was still on its
+  // way: if the account has that rope or match further along (played on another device), show that.
+  // Each link is played once per player, not once per device.
+  const { version } = useAccount();
+  useEffect(() => {
+    if (!version || view !== "rope" || mode.rope !== "c" || loadingRope) return;
+    const g = slots.rope.c;
+    if (match) {
+      if (further("match:" + match.key, loadMatch(match.key), match)) openKey(match.key, match.name ?? "");
+    } else if (g?.kind === "rope" && g.custom && further("custom:" + g.custom, loadCustom(g.custom), g)) openKey(g.custom, g.name ?? "");
+  }, [version]);
 
   // The phone's back button. Screens aren't pages, so without this, back left Raccord from any screen.
   // Away from home there is one step in the browser's history: back returns home, and back from home

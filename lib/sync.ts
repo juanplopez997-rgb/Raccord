@@ -1,6 +1,6 @@
 // Browser side of accounts: copies this device's saved ropes, matches, results and streaks to the
 // signed-in account, and brings back what the player's other devices saved (see lib/sync-merge).
-import { isSyncKey } from "./sync-merge";
+import { further, isGameKey, isSyncKey } from "./sync-merge";
 import { PREFIX, onSaved } from "./storage";
 
 type Items = Record<string, unknown>;
@@ -37,6 +37,13 @@ const rawOf = (k: string) => {
   }
 };
 const encode = (k: string, v: unknown) => (k === NICK ? String(v) : JSON.stringify(v));
+const parse = (raw: string | null): unknown => {
+  try {
+    return raw === null ? null : JSON.parse(raw);
+  } catch {
+    return null;
+  }
+};
 
 async function post(items: Items, keepalive = false): Promise<Items | null> {
   const r = await fetch("/api/me", {
@@ -65,7 +72,9 @@ export async function syncAll(): Promise<boolean> {
   for (const [k, v] of Object.entries(back)) {
     if (!isSyncKey(k) || v === null || v === undefined) continue;
     const now = rawOf(k);
-    if (k in sent ? now !== sent[k] : now !== null) continue;
+    // Changed here meanwhile: it goes up next. Unless it's a rope or match the account has further
+    // along (just opened from a link here, already played on another device): then the account's wins.
+    if ((k in sent ? now !== sent[k] : now !== null) && !(isGameKey(k) && further(k, v, parse(now)))) continue;
     const next = encode(k, v);
     if (next === now) continue;
     try {
