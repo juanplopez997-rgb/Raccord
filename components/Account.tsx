@@ -4,6 +4,7 @@
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
+import { NICK_MAX, savedNick, saveNick } from "@/lib/rank";
 import { deleteAccountData, startSync, stopSync, syncAll } from "@/lib/sync";
 
 type User = { name: string; email: string };
@@ -50,7 +51,9 @@ function Synced({ children }: { children: ReactNode }) {
     let last = 0;
     const pull = () => {
       last = Date.now();
-      syncAll().then((changed) => live && changed && setVersion((v) => v + 1));
+      syncAll().then((changed) => {
+        if (live && changed) setVersion((v) => v + 1);
+      });
     };
     // coming back to a tab left open: bring what the other devices saved since
     const back = () => {
@@ -131,17 +134,65 @@ export function AccountCard() {
         <p className="fine">{t.accountFine} <a href="/privacy">{t.privacy}</a></p>
       </div>
     );
+  return <SignedIn user={user} />;
+}
+
+function SignedIn({ user }: { user: User }) {
+  const { t } = useT();
+  useAccount(); // reads the username again when the account's data arrives
+  const [editing, setEditing] = useState(false);
+  const [, setSaved] = useState(0);
+  const nick = savedNick();
   return (
     <div className="sec acct">
       <div className="who">
-        <span className="ini" aria-hidden>{initials(user.name)}</span>
+        <span className="ini" aria-hidden>{initials(nick || user.name)}</span>
         <span className="tx">
-          <b>{user.name}</b>
-          <small>{user.email && user.name !== user.email ? `${user.email} · ` : ""}{t.synced}</small>
+          <b>{nick || t.noUsername}</b>
+          <small>{user.email ? `${user.email} · ` : ""}{t.synced}</small>
         </span>
         <button className="more" onClick={() => signOut({ redirect: false })}>{t.signOut}</button>
       </div>
+      {editing || !nick ? (
+        <NameForm
+          start={nick}
+          label={nick ? t.usernameLabel : t.pickTitle}
+          onDone={() => {
+            setEditing(false);
+            setSaved((n) => n + 1);
+          }}
+          onCancel={nick ? () => setEditing(false) : undefined}
+        />
+      ) : (
+        <button className="more rename" onClick={() => setEditing(true)}>{t.changeName}</button>
+      )}
     </div>
+  );
+}
+
+/** Picking a username: what others see in the rankings (it's also the ranking nickname). */
+function NameForm({ start = "", label, onDone, onCancel }: { start?: string; label: string; onDone: () => void; onCancel?: () => void }) {
+  const { t } = useT();
+  const [name, setName] = useState(start);
+  const clean = name.replace(/\s+/g, " ").trim();
+  return (
+    <form
+      className="nick uname"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!clean) return;
+        saveNick(clean);
+        onDone();
+      }}
+    >
+      <label htmlFor="uname">{label}</label>
+      <div>
+        <input id="uname" value={name} maxLength={NICK_MAX} onChange={(e) => setName(e.target.value)} placeholder={t.nickHint} autoComplete="nickname" autoCapitalize="none" spellCheck={false} />
+        <button className="btn" disabled={!clean || clean === start}>{t.saveName}</button>
+      </div>
+      <p className="hint">{t.pickLead}</p>
+      {onCancel && <button type="button" className="more" onClick={onCancel}>{t.cancel}</button>}
+    </form>
   );
 }
 

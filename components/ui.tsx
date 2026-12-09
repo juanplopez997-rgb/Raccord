@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { people, photoUrl, posterUrl, type Movie } from "@/lib/catalog";
+import { movieById, people, personName, photoUrl, posterUrl, type Movie } from "@/lib/catalog";
+import type { Step } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 
 export function Poster({ movie, className = "" }: { movie: Movie; className?: string }) {
@@ -80,3 +81,15 @@ export const Icon = {
   director: <svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM4 9l1.5-5 15 3-.5 2M8.5 4.8 7.5 8.6M13.5 5.8l-1 3.2" /></svg>,
   stats: <svg viewBox="0 0 24 24"><path d="M5 20v-7M10 20V5M15 20v-9M20 20v-4" /></svg>,
 };
+
+/** A rope's way, one film per line: "<b>A</b> in <em>Film</em> with <b>B</b>". */
+export function Steps({ list }: { list: Step[] }) {
+  const { t } = useT();
+  return (
+    <ol className="steps">
+      {list.map((s, i) => (
+        <li key={i}>{t.step(personName(s.from), movieById.get(s.movie)?.title ?? "…", personName(s.to))}</li>
+      ))}
+    </ol>
+  );
+}

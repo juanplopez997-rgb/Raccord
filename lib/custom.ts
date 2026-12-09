@@ -1,6 +1,7 @@
 // Custom ropes: two actors picked by a player, shared as a link (?r=<from>-<to>, TMDB person ids;
 // a trailing "-0" means no hints, for competitions). Nothing is stored on a server: the link is the puzzle.
-import { addFilm, loadExtra, people, registerPerson, type LiveFilm, type Person } from "./catalog";
+import { addFilm, loadExtra, movieById, people, registerPerson, type LiveFilm, type Person } from "./catalog";
+import type { Step } from "./game";
 
 export const ropeKey = (a: number, b: number, noHints = false) => `${a}-${b}${noHints ? "-0" : ""}`;
 
@@ -52,4 +53,20 @@ export async function ensurePerson(id: number): Promise<Person | null> {
   }
   await Promise.all([p, loadExtra()]);
   return people.get(id) ?? null;
+}
+
+/** Makes sure the films and actors of a rope's way are known here, to list it: a match played on
+    another device (or long ago) may use films this visit hasn't loaded. */
+export async function ensureSteps(steps: Step[]) {
+  const missing = new Set(steps.filter((s) => !movieById.get(s.movie) || !people.get(s.from) || !people.get(s.to)).map((s) => s.movie));
+  await Promise.all(
+    [...missing].map(async (id) => {
+      try {
+        const r = await fetch(`/api/movie/${id}?v=2`);
+        if (r.ok) addFilm((await r.json()) as LiveFilm);
+      } catch {
+        /* that line shows what's known */
+      }
+    })
+  );
 }

@@ -1,6 +1,7 @@
 // Browser side of accounts: copies this device's saved ropes, matches, results and streaks to the
 // signed-in account, and brings back what the player's other devices saved (see lib/sync-merge).
 import { further, isGameKey, isSyncKey } from "./sync-merge";
+import { markNickNew, markNickSynced, nickIsNew } from "./rank";
 import { PREFIX, onSaved } from "./storage";
 
 type Items = Record<string, unknown>;
@@ -15,8 +16,9 @@ function readAll(): Items {
       if (!k || !isSyncKey(k)) continue;
       const raw = localStorage.getItem(full!);
       if (raw == null) continue;
-      if (k === NICK) out[k] = raw;
-      else
+      if (k === NICK) {
+        if (nickIsNew()) out[k] = raw; // else the account's comes back
+      } else
         try {
           const v = JSON.parse(raw);
           if (v !== null) out[k] = v;
@@ -74,7 +76,9 @@ export async function syncAll(): Promise<boolean> {
     const now = rawOf(k);
     // Changed here meanwhile: it goes up next. Unless it's a rope or match the account has further
     // along (just opened from a link here, already played on another device): then the account's wins.
-    if ((k in sent ? now !== sent[k] : now !== null) && !(isGameKey(k) && further(k, v, parse(now)))) continue;
+    // The username: the account's, unless a new one was chosen here (it was sent, or goes up next).
+    const accountsNick = k === NICK && !(k in sent) && !nickIsNew();
+    if (!accountsNick && (k in sent ? now !== sent[k] : now !== null) && !(isGameKey(k) && further(k, v, parse(now)))) continue;
     const next = encode(k, v);
     if (next === now) continue;
     try {
@@ -83,6 +87,12 @@ export async function syncAll(): Promise<boolean> {
     } catch {
       /* storage full or blocked */
     }
+  }
+  if (NICK in sent && rawOf(NICK) === sent[NICK]) markNickSynced();
+  else if (!(NICK in back) && rawOf(NICK)) {
+    // the account has no username (its data was deleted): this device's goes up again
+    markNickNew();
+    enqueue(NICK, rawOf(NICK));
   }
   return changed;
 }
@@ -94,15 +104,21 @@ const flush = () => {
   const items = queue;
   queue = {};
   timer = undefined;
-  if (Object.keys(items).length) post(items, true).catch(() => {});
+  if (!Object.keys(items).length) return;
+  post(items, true)
+    .then((back) => back && NICK in items && rawOf(NICK) === items[NICK] && markNickSynced())
+    .catch(() => {});
+};
+const enqueue = (k: string, v: unknown) => {
+  queue[k] = v;
+  clearTimeout(timer);
+  timer = setTimeout(flush, 1500);
 };
 
 export function startSync() {
   onSaved((k, v) => {
     if (!isSyncKey(k) || v === null || v === undefined) return;
-    queue[k] = v;
-    clearTimeout(timer);
-    timer = setTimeout(flush, 1500);
+    enqueue(k, v);
   });
   addEventListener("pagehide", flush);
 }

@@ -1,14 +1,14 @@
 "use client";
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { movieById, moviesByActor, norm, personName, posterUrl, rankMovies, registerFilm, searchMovies, type LiveFilm, type Movie } from "@/lib/catalog";
-import { MAX_HINTS, clock, fits, rankedFilms, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame, type Step } from "@/lib/game";
+import { MAX_HINTS, clock, fits, rankedFilms, ropeGiveUp, ropeHint, ropePickActor, ropePickMovie, ropeUndo, type RopeGame } from "@/lib/game";
 import { PENALTY, ropeScore } from "@/lib/match";
 import { Face, know, useActorSearch, type Found } from "./ActorSearch";
 import { RopeSim } from "@/lib/rope-sim";
 import { useT } from "@/lib/i18n";
 import Board from "./Board";
 import Result, { type Other } from "./Result";
-import { Avatar, Lives, Poster, Stars } from "./ui";
+import { Avatar, Lives, Poster, Stars, Steps } from "./ui";
 
 /** onNext: a rope of a match, finished, moves on to the next rope (or the match's result). */
 type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onShare: () => void; onAgain: () => void; onNext?: () => void; onOther?: Other };
@@ -131,19 +131,6 @@ function Actor({ id, cls, i, tag }: { id: number; cls: string; i: number; tag?: 
       <span>{personName(id)}</span>
       {tag && <small>{tag}</small>}
     </div>
-  );
-}
-
-function Steps({ list }: { list: Step[] }) {
-  const { t } = useT();
-  return (
-    <ol className="steps">
-      {list.map((s, i) => (
-        <li key={i}>
-          {t.step(personName(s.from), movieById.get(s.movie)!.title, personName(s.to))}
-        </li>
-      ))}
-    </ol>
   );
 }
 

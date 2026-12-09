@@ -32,6 +32,29 @@ export function deviceId(): string {
 export const savedNick = () => read(NICK) ?? "";
 export const NICK_MAX = 20;
 
+// The nickname is also the account's username. "ok" here: this device's one is the account's, so
+// a full sync doesn't send it (an old phone would otherwise undo a change made on the computer)
+// and takes the account's instead. Anything else (a change made here, or a device from before
+// accounts) is sent as the new one.
+const NICK_SYNC = "dissolve:nickSync";
+export const nickIsNew = () => read(NICK_SYNC) !== "ok";
+export const markNickSynced = () => write(NICK_SYNC, "ok");
+export const markNickNew = () => {
+  try {
+    localStorage.removeItem(NICK_SYNC);
+  } catch {
+    /* blocked storage */
+  }
+};
+
+/** A nickname chosen here: kept, and sent to the account as the new one when it changed. */
+export function saveNick(nick: string) {
+  if (nick === savedNick()) return;
+  write(NICK, nick);
+  markNickNew();
+  notifySaved("nick", nick);
+}
+
 /** null: rankings aren't set up on this server (no database), so the UI stays out of the way. */
 export async function getBoard(key: string): Promise<Board | null> {
   const r = await fetch(`/api/rank?key=${key}&device=${deviceId()}`, { cache: "no-store" });
@@ -41,8 +64,7 @@ export async function getBoard(key: string): Promise<Board | null> {
 }
 
 export async function enterBoard(key: string, s: Score, nick: string): Promise<Board | null> {
-  write(NICK, nick);
-  notifySaved("nick", nick);
+  saveNick(nick);
   const r = await fetch("/api/rank", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
