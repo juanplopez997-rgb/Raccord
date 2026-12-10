@@ -11,15 +11,15 @@ const GREEN = "#00e054";
 const read = (...p: string[]) => readFile(join(process.cwd(), ...p));
 const jpg = async (name: string) => `data:image/jpeg;base64,${(await read("public", "covers", name)).toString("base64")}`;
 const fonts = async () => {
-  const [figtree, serif, serifBold] = await Promise.all([
+  const [figtree, title, titleBold] = await Promise.all([
     read("node_modules", "@fontsource", "figtree", "files", "figtree-latin-800-normal.woff"),
-    read("node_modules", "@fontsource", "source-serif-4", "files", "source-serif-4-latin-400-italic.woff"),
-    read("node_modules", "@fontsource", "source-serif-4", "files", "source-serif-4-latin-600-normal.woff"),
+    read("node_modules", "@fontsource", "figtree", "files", "figtree-latin-400-normal.woff"),
+    read("node_modules", "@fontsource", "figtree", "files", "figtree-latin-600-normal.woff"),
   ]);
   return [
     { name: "Figtree", data: figtree, weight: 800 as const, style: "normal" as const },
-    { name: "Serif", data: serif, weight: 400 as const, style: "italic" as const },
-    { name: "Serif", data: serifBold, weight: 600 as const, style: "normal" as const },
+    { name: "Title", data: title, weight: 400 as const, style: "normal" as const },
+    { name: "Title", data: titleBold, weight: 600 as const, style: "normal" as const },
   ];
 };
 const headers = { "Cache-Control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800" };
@@ -52,7 +52,7 @@ async function gameCard() {
         }}
       >
         <Logo />
-        <div style={{ fontFamily: "Serif", fontStyle: "italic", fontSize: 44, color: "#c8d3dd", marginTop: 34 }}>
+        <div style={{ fontFamily: "Title", fontSize: 44, color: "#c8d3dd", marginTop: 34 }}>
           Daily games for film people.
         </div>
         <div style={{ display: "flex", gap: 28, marginTop: 40, fontFamily: "Figtree", fontSize: 30, color: "#fff", letterSpacing: "0.02em" }}>
@@ -96,7 +96,7 @@ function Face({ who }: { who: Who }) {
           </div>
         )}
       </div>
-      <div style={{ fontFamily: "Serif", fontWeight: 600, fontSize: 40, color: "#fff", marginTop: 22, textAlign: "center", lineHeight: 1.1 }}>
+      <div style={{ fontFamily: "Title", fontWeight: 600, fontSize: 40, color: "#fff", marginTop: 22, textAlign: "center", lineHeight: 1.1 }}>
         {who.name}
       </div>
     </div>
@@ -112,7 +112,7 @@ function ropeCard(a: Who, b: Who, name: string, noHints: boolean) {
           {noHints ? "ROPE · NO HINTS" : "ROPE"}
         </div>
       </div>
-      <div style={{ display: "flex", fontFamily: "Serif", fontStyle: "italic", fontSize: name ? 58 : 50, color: name ? "#fff" : "#c8d3dd", marginTop: 26, maxWidth: 1080, textAlign: "center", lineHeight: 1.1 }}>
+      <div style={{ display: "flex", fontFamily: "Title", fontWeight: name ? 600 : 400, fontSize: name ? 58 : 50, color: name ? "#fff" : "#c8d3dd", marginTop: 26, maxWidth: 1080, textAlign: "center", lineHeight: 1.1 }}>
         {name || "Can you link them?"}
       </div>
       <div style={{ display: "flex", position: "relative", width: 1080, marginTop: 34, justifyContent: "space-between" }}>
@@ -125,7 +125,7 @@ function ropeCard(a: Who, b: Who, name: string, noHints: boolean) {
           style={{
             position: "absolute", left: 540 - 44, top: 163 - 44, width: 88, height: 88, borderRadius: 999,
             border: "3px dashed #5d6b78", background: "#0c1116", display: "flex", alignItems: "center", justifyContent: "center",
-            fontFamily: "Serif", fontWeight: 600, fontSize: 46, color: "#8b9bab",
+            fontFamily: "Title", fontWeight: 600, fontSize: 46, color: "#8b9bab",
           }}
         >
           ?
@@ -158,7 +158,7 @@ function matchCard(pairs: [Who, Who][], total: number, name: string, noHints: bo
           {`MATCH · ${total} ROPES${noHints ? " · NO HINTS" : ""}`}
         </div>
       </div>
-      <div style={{ display: "flex", fontFamily: "Serif", fontStyle: "italic", fontSize: name ? 56 : 48, color: name ? "#fff" : "#c8d3dd", marginTop: 24, lineHeight: 1.1 }}>
+      <div style={{ display: "flex", fontFamily: "Title", fontWeight: name ? 600 : 400, fontSize: name ? 56 : 48, color: name ? "#fff" : "#c8d3dd", marginTop: 24, lineHeight: 1.1 }}>
         {name || "Fewest films in total wins."}
       </div>
       <div style={{ display: "flex", flexDirection: "column", marginTop: 22 }}>
@@ -167,13 +167,13 @@ function matchCard(pairs: [Who, Who][], total: number, name: string, noHints: bo
             <div style={{ display: "flex", width: 44, fontFamily: "Figtree", fontSize: 26, color: "#5d6b78" }}>{i + 1}</div>
             <Mini who={a} first />
             <Mini who={b} />
-            <div style={{ display: "flex", marginLeft: 26, fontFamily: "Serif", fontWeight: 600, fontSize: 36, color: "#fff" }}>
+            <div style={{ display: "flex", marginLeft: 26, fontFamily: "Title", fontWeight: 600, fontSize: 36, color: "#fff" }}>
               {`${a.name}  →  ${b.name}`}
             </div>
           </div>
         ))}
         {total > SHOWN && (
-          <div style={{ display: "flex", marginTop: 6, fontFamily: "Serif", fontStyle: "italic", fontSize: 30, color: GREEN }}>
+          <div style={{ display: "flex", marginTop: 6, fontFamily: "Title", fontSize: 30, color: GREEN }}>
             {`+ ${total - SHOWN} more ${total - SHOWN === 1 ? "rope" : "ropes"}`}
           </div>
         )}

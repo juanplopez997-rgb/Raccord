@@ -1,4 +1,4 @@
-/* Raccord — dark slate UI, poster-first, sans for interface and serif for film names */
+/* Raccord — dark slate UI, poster-first, one family throughout: Figtree, from the wordmark to the fine print */
 :root {
   --bg: #14181c;
   --top: #000;
@@ -13,9 +13,9 @@
   --gb: #00ac1c;
   --o: #ff8000;
   --b: #40bcf4;
-  --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
-  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
-  --word: "Figtree", var(--sans);
+  --sans: "Figtree", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+  --title: var(--sans); /* titles and names: the same family, heavier */
+  --word: var(--sans);
   color-scheme: dark;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -54,11 +54,11 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: calc
 .h { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; font-weight: 600; color: var(--mu); border-bottom: 1px solid var(--ln2); padding-bottom: 6px; margin: 0 0 14px; }
 .h b { font-weight: 400; color: var(--dim); }
 .hero { padding: 26px 16px 4px; text-align: center; }
-.hero p { margin: 0; font: italic 400 21px/1.3 var(--serif); color: var(--mu); }
+.hero p { margin: 0; font: 400 21px/1.3 var(--title); color: var(--mu); }
 
 /* posters */
 .pst { position: relative; flex: none; border-radius: 4px; background: var(--sf2); box-shadow: inset 0 0 0 1px rgba(221,238,255,.12); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 8px 6px; overflow: hidden; }
-.pst b { font: 600 12px/1.15 var(--serif); color: #ccd6df; }
+.pst b { font: 600 12px/1.15 var(--title); color: #ccd6df; }
 .pst i { font-style: normal; font-size: 10px; letter-spacing: .08em; color: var(--dim); margin-top: 7px; }
 .pst img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pst:has(img)::after { content: ""; position: absolute; inset: 0; border-radius: 4px; box-shadow: inset 0 0 0 1px rgba(221,238,255,.18); }
@@ -81,7 +81,7 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: calc
 .cov::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .22; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .ct { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 12px 13px; z-index: 1; }
 .ct b { display: block; font: 800 24px/1 var(--word); letter-spacing: -0.02em; color: #fff; }
-.ct i { display: block; font: italic 400 13px var(--serif); color: #aab6c2; margin-top: 4px; }
+.ct i { display: block; font: 400 13px var(--title); font-style: normal; color: #aab6c2; margin-top: 4px; }
 .st { font-size: 14px; letter-spacing: .06em; color: var(--g); }
 .st s { text-decoration: none; color: #456; }
 .st.no { color: var(--dim); letter-spacing: 0; font-size: 13px; }
@@ -104,12 +104,12 @@ main { max-width: 560px; margin: 0 auto; min-height: 100vh; padding-bottom: calc
 .cap { display: flex; justify-content: space-between; margin-top: 12px; font-size: 13px; color: var(--dim); }
 .who { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
 .who small { display: block; font-size: 13px; color: var(--dim); }
-.who b { font: 600 19px var(--serif); color: #fff; }
+.who b { font: 600 19px var(--title); color: #fff; }
 input { width: 100%; padding: 12px 14px; background: var(--sf); border: 0; border-radius: 3px; color: var(--tx); font: 16px var(--sans); }
 input::placeholder { color: var(--dim); }
 input:focus { outline: 0; background: #fff; color: #234; }
 .opts { margin-top: 4px; }
-.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--ln); background: none; text-align: left; cursor: pointer; color: #fff; font: 600 16px var(--serif); }
+.opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--ln); background: none; text-align: left; cursor: pointer; color: #fff; font: 600 16px var(--title); }
 .opt .l { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .opt .thumb { width: 30px; height: 45px; padding: 0; border-radius: 2px; }
 .opt .thumb b, .opt .thumb i { display: none; }
@@ -122,7 +122,7 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .empty-msg { color: var(--dim); font-size: 14px; padding: 10px 2px; margin: 0; }
 .msg { min-height: 19px; margin: 12px 0 0; font-size: 14px; color: var(--o); }
 .hint { margin: 10px 0 0; font-size: 14px; color: var(--mu); }
-.hint b { font: italic 400 15px var(--serif); color: #fff; }
+.hint b { font: 400 15px var(--title); color: #fff; }
 .tools { display: flex; gap: 8px; margin-top: 14px; }
 .btn { border: 0; border-radius: 3px; padding: 11px 16px; font-size: 12px; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; cursor: pointer; background: var(--gb); color: #fff; }
 .btn.g { background: #456; color: #def; }
@@ -141,7 +141,7 @@ input:focus { outline: 0; background: #fff; color: #234; }
 /* result, styled like a film page header */
 .res { padding: 30px 16px 24px; text-align: center; }
 .res small { display: block; font-size: 14px; color: var(--dim); }
-.res h2 { margin: 6px 0 0; font: 600 30px/1.15 var(--serif); color: #fff; text-wrap: balance; }
+.res h2 { margin: 6px 0 0; font: 700 30px/1.15 var(--title); letter-spacing: -.02em; color: #fff; text-wrap: balance; }
 
 .res p { color: var(--mu); margin: 2px 0 0; }
 .res p b { color: #fff; font-weight: 600; }
@@ -150,8 +150,8 @@ input:focus { outline: 0; background: #fff; color: #234; }
 
 .res .nx { margin-top: 16px; font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
 /* won rope: the rarity tier is the headline */
-.res .yay { margin: 0; font: italic 400 17px var(--serif); color: var(--mu); }
-.res h2.tier { margin: 2px 0 0; font: 600 clamp(30px, 11.6vw, 44px)/1.05 var(--serif); letter-spacing: -.01em; }
+.res .yay { margin: 0; font: 400 17px var(--title); color: var(--mu); }
+.res h2.tier { margin: 2px 0 0; font: 800 clamp(30px, 11.6vw, 44px)/1.05 var(--title); letter-spacing: -.025em; }
 .res .meter { display: flex; align-items: center; gap: 10px; width: min(260px, 80%); margin: 14px auto 0; }
 .res .meter span { font-size: 13px; color: var(--dim); }
 .res .meter b { font: 600 15px var(--sans); color: #fff; font-variant-numeric: tabular-nums; }
@@ -190,7 +190,7 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .steps { margin: 0; padding: 0; list-style: none; }
 .steps li { padding: 11px 0; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); }
 .steps li b { color: #fff; font-weight: 600; }
-.steps em { font: italic 400 15px var(--serif); color: var(--g); }
+.steps em { font: 400 15px var(--title); font-style: normal; color: var(--g); }
 
 /* stats */
 /* in Rope's stats: all ropes, only the dailies, or only the challenges */
@@ -200,7 +200,7 @@ input:focus { outline: 0; background: #fff; color: #234; }
 .nums { display: flex; text-align: center; }
 .nums div { flex: 1; border-left: 1px solid var(--ln2); }
 .nums div:first-child { border: 0; }
-.nums b { display: block; font: 600 26px var(--serif); color: #fff; }
+.nums b { display: block; font: 600 26px var(--title); color: #fff; }
 .nums span { font-size: 13px; color: var(--dim); }
 .hist { display: flex; align-items: flex-end; gap: 4px; height: 96px; border-bottom: 1px solid var(--ln2); }
 .hist div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: var(--dim); }
@@ -247,7 +247,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .actor.target .av { filter: grayscale(1); opacity: .55; }
 .actor.target span:last-child { opacity: .6; }
 .actor.ghost { animation: dissolve .5s .35s ease both; }
-.actor.ghost .av { background: transparent; box-shadow: inset 0 0 0 1px #567; color: var(--dim); font: 600 20px var(--serif); }
+.actor.ghost .av { background: transparent; box-shadow: inset 0 0 0 1px #567; color: var(--dim); font: 600 20px var(--title); }
 .chain.won .actor .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--g); animation: glow .9s calc(var(--i, 0) * 90ms) ease-out both; }
 .msg.shake { animation: shake .4s ease; }
 .lives .off { animation: lose .5s ease both; }
@@ -278,7 +278,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .peek .hang { display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; transform: rotate(var(--rot, 0rad)); animation: fadein .18s ease both; }
 .peek .clip { position: relative; z-index: 1; width: 5px; height: 10px; margin-bottom: -4px; border-radius: 1.5px; background: #c8d2dc; box-shadow: 0 1px 2px rgba(0,0,0,.6); }
 .peek .pp { position: relative; width: 76px; aspect-ratio: 2/3; border-radius: 2px; overflow: hidden; display: grid; place-items: center; padding: 6px; background: var(--sf2); box-shadow: 0 0 0 1px rgba(221,238,255,.14), 0 14px 30px rgba(0,0,0,.7); }
-.peek .pp b { font: 600 10px/1.2 var(--serif); color: #ccd6df; text-align: center; }
+.peek .pp b { font: 600 10px/1.2 var(--title); color: #ccd6df; text-align: center; }
 .peek .pp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes dissolve { from { opacity: 0; filter: blur(10px); transform: scale(.92); } to { opacity: 1; filter: blur(0); transform: none; } }
@@ -307,7 +307,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 @keyframes join { from { transform: scaleX(0) } to { transform: none } }
 .slate { display: flex; gap: 10px; align-items: baseline; font-size: 13px; color: var(--dim); }
 .slate b { font-weight: 600; color: var(--mu); letter-spacing: .04em; }
-.slate span { font: italic 400 15px var(--serif); }
+.slate span { font: 400 15px var(--title); }
 .decks { display: grid; gap: 18px; padding: 0 16px; }
 .deck { position: relative; }
 .play { position: relative; display: block; width: 100%; aspect-ratio: 16/9; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: #101417; cursor: pointer; text-align: left; }
@@ -343,7 +343,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .intro > * { width: 100%; max-width: 480px; margin: 0 auto; }
 .in-top { text-align: center; }
 .lock.big { justify-content: center; font-size: 52px; }
-.in-top p { margin: 12px 0 0; font: italic 400 19px var(--serif); color: var(--mu); animation: rise .7s .9s both; }
+.in-top p { margin: 12px 0 0; font: 400 19px var(--title); color: var(--mu); animation: rise .7s .9s both; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 .teas { display: grid; gap: 14px; }
 .tea { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: center; padding: 14px; border-radius: 8px; background: rgba(255,255,255,.035); box-shadow: inset 0 0 0 1px rgba(221,238,255,.08); animation: rise .7s both; }
@@ -413,7 +413,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .nick .taken { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--o); }
 .nick div { display: flex; gap: 8px; }
 .nick input { flex: 1; min-width: 0; }
-.place { margin: 0 0 12px; font: 600 20px var(--serif); color: var(--g); }
+.place { margin: 0 0 12px; font: 600 20px var(--title); color: var(--g); }
 .lb { margin: 0; padding: 0; list-style: none; }
 .lb > li { display: grid; grid-template-columns: 22px minmax(0, 1fr) 36px 46px 42px; gap: 6px; align-items: baseline; padding: 9px 2px; border-bottom: 1px solid var(--ln); font-size: 14px; color: var(--mu); font-variant-numeric: tabular-nums; }
 .lb > li > span:not(.p), .lb .r > span:not(.p) { text-align: right; }
@@ -502,7 +502,7 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 .acct .who { display: flex; align-items: center; gap: 12px; }
 .acct .ini { width: 44px; height: 44px; flex: none; border-radius: 99px; display: grid; place-items: center; background: #456; color: #fff; font-weight: 700; }
 .acct .tx { flex: 1; min-width: 0; }
-.acct .tx b { display: block; color: #fff; font: 600 17px var(--serif); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct .tx b { display: block; color: #fff; font: 600 17px var(--title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct .tx small { display: block; color: var(--dim); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .acct .more { padding: 0; }
 .nudge { border: 1px solid var(--ln2); border-radius: 8px; padding: 14px; margin: 0 0 12px; }
@@ -519,14 +519,14 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 /* before a rope or match opened from a link: what it is and how it's won, then Start (the clock waits) */
 .ready { padding: 26px 16px 28px; text-align: center; }
 .ready small { display: block; font-size: 13px; color: var(--dim); }
-.ready h2 { margin: 6px 0 18px; font: 600 28px/1.15 var(--serif); color: #fff; text-wrap: balance; }
+.ready h2 { margin: 6px 0 18px; font: 700 28px/1.15 var(--title); letter-spacing: -.02em; color: #fff; text-wrap: balance; }
 .ready .duo { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0 0 18px; }
 .ready .duo > div { width: 124px; }
 .ready .duo .av { width: 84px; height: 84px; font-size: 22px; }
 .ready .duo span { display: block; font-size: 14px; font-weight: 600; color: #fff; }
 .ready .duo i { font-style: normal; font-size: 22px; color: var(--dim); margin-top: -24px; }
 .ready .ropes { text-align: left; margin-bottom: 16px; }
-.ready .ropes li.rest { display: block; padding: 10px 0 0 24px; border: 0; font: italic 15px var(--serif); color: var(--g); }
+.ready .ropes li.rest { display: block; padding: 10px 0 0 24px; border: 0; font: 400 15px var(--title); color: var(--g); }
 .ready .rule { margin: 0 auto; max-width: 320px; font-size: 15px; line-height: 1.45; color: var(--tx); }
 .ready .cnt { margin: 10px 0 0; font-size: 14px; color: var(--g); }
 .ready .btn.wide { margin-top: 20px; padding: 14px; font-size: 13px; }

@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import "@fontsource/figtree/400.css";
+import "@fontsource/figtree/500.css";
+import "@fontsource/figtree/600.css";
+import "@fontsource/figtree/700.css";
 import "@fontsource/figtree/800.css";
-import "@fontsource/source-serif-4/600.css";
-import "@fontsource/source-serif-4/400-italic.css";
 import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 

@@ -5,8 +5,8 @@ const nextConfig = {
   outputFileTracingIncludes: {
     "/api/og": [
       "./node_modules/@fontsource/figtree/files/figtree-latin-800-normal.woff",
-      "./node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-400-italic.woff",
-      "./node_modules/@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff",
+      "./node_modules/@fontsource/figtree/files/figtree-latin-400-normal.woff",
+      "./node_modules/@fontsource/figtree/files/figtree-latin-600-normal.woff",
       "./public/covers/*.jpg",
     ],
   },
