@@ -73,16 +73,32 @@ export async function getBoard(key: string): Promise<Board | null> {
   return r.json();
 }
 
+/** Thrown when the nickname belongs to someone else (usernames are unique). */
+export class NameTaken extends Error {}
+
 export async function enterBoard(key: string, s: Score, nick: string): Promise<Board | null> {
-  saveNick(nick);
   const r = await fetch("/api/rank", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ key, device: deviceId(), nick, ...s }),
   });
+  if (r.status === 409) throw new NameTaken();
   if (r.status === 503) return null;
   if (!r.ok) throw new Error(String(r.status));
+  saveNick(nick);
   return r.json();
+}
+
+/** Takes a username for this player and keeps it here. Throws NameTaken if someone else has it. */
+export async function claimName(nick: string) {
+  const r = await fetch("/api/nick", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ nick, device: deviceId() }),
+  });
+  if (r.status === 409) throw new NameTaken();
+  if (!r.ok && r.status !== 503) throw new Error(String(r.status)); // 503: no database, names stay local
+  saveNick(nick);
 }
 
 /** The films another player used, rope by rope: only for players in that ranking themselves.

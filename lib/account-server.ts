@@ -1,7 +1,7 @@
 // Server side of accounts: a player's saved data, in the same Upstash Redis as the rankings.
 // One hash per account, u:<account id>, field = sync key (see lib/sync-merge), value = JSON.
 // Never import this from a client component.
-import { redis } from "./rank-server";
+import { claimNick, releaseNick, redis } from "./rank-server";
 import { isSyncKey, merge } from "./sync-merge";
 
 const hash = (uid: string) => `u:${uid}`;
@@ -47,7 +47,12 @@ export async function sync(uid: string, incoming: Items): Promise<Items> {
     out[k] = m;
   }
   if (changed.length) await redis([["HSET", hash(uid), ...changed]]);
+  // the username: taken for the account if nobody has it (a taken one is caught when entering a ranking)
+  if (typeof out.nick === "string" && out.nick.trim()) await claimNick(out.nick, [hash(uid)]).catch(() => false);
   return out;
 }
 
-export const remove = (uid: string) => redis([["DEL", hash(uid)]]);
+export async function remove(uid: string) {
+  await redis([["DEL", hash(uid)]]);
+  await releaseNick(hash(uid));
+}

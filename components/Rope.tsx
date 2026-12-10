@@ -16,6 +16,15 @@ type Props = { g: RopeGame; onChange: (g: RopeGame) => void; note: string; onSha
 type Peek = { movie: number; x: number; y: number; pinned: boolean };
 
 const idx = (i: number) => ({ "--i": i }) as CSSProperties;
+// Until a player first taps a rope, its knot pulses a few times to show there is something to see.
+const PEEKED = "dissolve:peeked";
+const hasPeeked = () => {
+  try {
+    return localStorage.getItem(PEEKED) === "1";
+  } catch {
+    return true;
+  }
+};
 const CAST_PREVIEW = 16; // actors listed before "Show full cast"
 
 /* Geometry in SVG units (1 unit = 1px). Each rope's SVG reaches 12px past its box on the
@@ -31,6 +40,8 @@ function Twine({ svgRef, width, init }: { svgRef: RefObject<SVGSVGElement | null
       <path className="t-trail" d={init} opacity={0} />
       <path className="t-base" d={init} />
       <path className="t-twist" d={init} transform="translate(0 -0.55)" />
+      {/* a knot in the middle hints that a film hangs there: tap the rope to see it */}
+      <g className="t-knot" transform={`translate(${width / 2} ${AY})`}><circle r={2.6} /></g>
     </svg>
   );
 }
@@ -146,6 +157,8 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOt
   const stage = useRef<HTMLDivElement>(null);
   const chain = useRef<HTMLDivElement>(null);
   const peekRef = useRef<HTMLDivElement>(null);
+  const [peeked, setPeeked] = useState(true); // read after mount: storage isn't there on the server
+  useEffect(() => setPeeked(hasPeeked()), []);
   const play = g.state === "play";
   const won = g.state === "win";
   const n = g.chain.length;
@@ -171,14 +184,39 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOt
     return () => document.removeEventListener("pointerdown", close);
   }, [peek?.pinned]);
 
-  const show = (el: HTMLElement, movie: number, pinned: boolean) => {
+  // The link a poster hangs from, so a tapped poster follows it when the strip scrolls.
+  const anchor = useRef<HTMLElement | null>(null);
+  /** Where a poster hangs from this link, in the stage; null once the link is scrolled out of view. */
+  const spot = (el: HTMLElement) => {
     const s = stage.current?.getBoundingClientRect();
-    if (!s) return;
+    const c = chain.current?.getBoundingClientRect();
+    if (!s || !c) return null;
     const r = el.getBoundingClientRect();
-    const x = Math.min(Math.max(r.left + r.width / 2 - s.left, 48), s.width - 48);
-    setPeek((p) => (pinned && p?.pinned && p.movie === movie ? null : { movie, x, y: r.top - s.top + AY, pinned }));
+    const mid = r.left + r.width / 2;
+    if (mid < c.left || mid > c.right) return null;
+    return { x: Math.min(Math.max(mid - s.left, 48), s.width - 48), y: r.top - s.top + AY };
+  };
+  const show = (el: HTMLElement, movie: number, pinned: boolean) => {
+    const at = spot(el);
+    if (!at) return;
+    anchor.current = el;
+    if (pinned && !peeked) {
+      setPeeked(true);
+      try {
+        localStorage.setItem(PEEKED, "1");
+      } catch {
+        /* pulses again next time */
+      }
+    }
+    setPeek((p) => (pinned && p?.pinned && p.movie === movie ? null : { movie, ...at, pinned }));
   };
   const hide = () => setPeek((p) => (p?.pinned ? p : null));
+  // Scrolling the strip: a hovered poster goes, a tapped one moves with its link until the link leaves the view.
+  const follow = () => {
+    if (!peek) return;
+    const at = peek.pinned && anchor.current ? spot(anchor.current) : null;
+    setPeek(at ? { ...peek, ...at } : null);
+  };
 
   // Local matches show instantly; TMDB's answer is merged in when it arrives (~200ms).
   const [live, setLive] = useState<{ q: string; results: Movie[] } | null>(null);
@@ -277,7 +315,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOt
           <Lives n={g.lives} />
         </div>
 
-        <div className={`chain${won ? " won" : ""}`} ref={chain} onScroll={hide}>
+        <div className={`chain${won ? " won" : ""}${peeked ? "" : " hint"}`} ref={chain} onScroll={follow}>
           <Actor id={g.start} i={0} cls={`start${!n && g.movie === null && play ? " cur" : ""}`} />
           {g.chain.map((s, k) => {
             const m = movieById.get(s.movie)!;
@@ -338,7 +376,7 @@ export default function Rope({ g, onChange, note, onShare, onAgain, onNext, onOt
         )}
 
         <div className="cap">
-          <span>{t.films(n)}{n > 0 && play && t.touchRope}</span>
+          <span>{t.films(n)}{n > 0 && play && !peeked && t.touchRope}</span>
           <span>{g.best ? t.bestPossible(g.best) : t.bestUnknown}</span>
         </div>
       </div>

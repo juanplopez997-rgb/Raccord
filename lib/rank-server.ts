@@ -95,10 +95,49 @@ export async function board(key: string, ids: Ids = []): Promise<Board> {
   return out;
 }
 
+// Usernames are unique: the first player to use one (in Stats, or entering a ranking) owns it.
+//   nicks   hash  name, folded (lower case, no accents) -> its owner ("u:<account id>" or a device id)
+//   nickof  hash  owner -> their name, folded, so changing names frees the old one
+
+/** A name as compared for uniqueness: "Juán" and "juan" are the same name. */
+export const foldNick = (s: string) =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Takes this name for the player (ids: account first, then device). false: someone else has it.
+    A name a device took moves to its account once signed in there. */
+export async function claimNick(nick: string, ids: Ids): Promise<boolean> {
+  const k = foldNick(nick);
+  if (!k || !ids.length) return false;
+  const me = ids[0];
+  const [, owner, old] = (await redis([
+    ["HSETNX", "nicks", k, me],
+    ["HGET", "nicks", k],
+    ["HGET", "nickof", me],
+  ])) as [number, string, string | null];
+  if (!ids.includes(owner)) return false;
+  const cmds: (string | number)[][] = [];
+  if (owner !== me) cmds.push(["HSET", "nicks", k, me], ["HDEL", "nickof", owner]);
+  if (old !== k) {
+    cmds.push(["HSET", "nickof", me, k]);
+    if (old && (await redis([["HGET", "nicks", old]]))[0] === me) cmds.push(["HDEL", "nicks", old]);
+  }
+  if (cmds.length) await redis(cmds);
+  return true;
+}
+
+/** Frees the player's name (deleting the account). */
+export async function releaseNick(owner: string) {
+  const [k] = (await redis([["HGET", "nickof", owner]])) as [string | null];
+  if (!k) return;
+  const [cur] = (await redis([["HGET", "nicks", k]])) as [string | null];
+  await redis([...(cur === owner ? [["HDEL", "nicks", k]] : []), ["HDEL", "nickof", owner]]);
+}
+
 /** Adds this player's result to a rope's ranking. The first result stays (no retries), and an account
-    has one entry whatever device it plays on. */
-export async function enter(key: string, ids: Ids, x: Entry, path = ""): Promise<Board> {
+    has one entry whatever device it plays on. "taken": the nickname belongs to someone else. */
+export async function enter(key: string, ids: Ids, x: Entry, path = ""): Promise<Board | "taken"> {
   if (!(await mineOf(key, ids))) {
+    if (!(await claimNick(x.n, ids))) return "taken";
     if (path) x = { ...x, p: 1 };
     const member = JSON.stringify(x);
     const [isNew] = (await redis([["HSETNX", `lbd:${key}`, ids[0], member]])) as [number];

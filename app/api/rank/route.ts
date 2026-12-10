@@ -39,6 +39,7 @@ export async function GET(req: Request) {
 }
 
 // POST /api/rank { key, device, nick, films, weird, ms, hints, path } → enters the ranking, returns it
+// (409 when the nickname is someone else's)
 export async function POST(req: Request) {
   if (!hasDb()) return NextResponse.json({ error: "Ranking not configured" }, { status: 503 });
   try {
@@ -46,7 +47,9 @@ export async function POST(req: Request) {
     const key = String(b.key ?? ""), device = String(b.device ?? "");
     const entry = toEntry(b, MATCH_KEY_RE.test(key));
     if (!isKey(key) || !DEVICE_RE.test(device) || !entry) return NextResponse.json({ error: "Bad entry" }, { status: 400 });
-    return NextResponse.json(await enter(key, await ids(device), entry, cleanPath(b.path, key)), NO_STORE);
+    const out = await enter(key, await ids(device), entry, cleanPath(b.path, key));
+    if (out === "taken") return NextResponse.json({ error: "Name taken" }, { status: 409 });
+    return NextResponse.json(out, NO_STORE);
   } catch {
     return NextResponse.json({ error: "Ranking unavailable" }, { status: 502 });
   }

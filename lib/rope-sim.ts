@@ -45,6 +45,7 @@ export class RopeSim {
   private segLoaded: number;
   private tied: boolean;
   private paths: SVGPathElement[];
+  private knot: SVGGElement | null; // the small knot in the middle, where a poster hangs from
   private trail: XY[][] = [];
   private raf = 0;
   private last = 0;
@@ -62,6 +63,7 @@ export class RopeSim {
 
   constructor(private o: RopeOptions) {
     this.paths = Array.from(o.svg.querySelectorAll("path"));
+    this.knot = o.svg.querySelector(".t-knot");
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.tied = !!o.to;
     const n = o.points;
@@ -266,6 +268,10 @@ export class RopeSim {
     if (trail) {
       trail.setAttribute("d", curve(this.trail[0]));
       trail.setAttribute("opacity", Math.min(0.4, Math.sqrt(this.energy) * 1.2).toFixed(3));
+    }
+    if (this.knot) {
+      const m = this.mid();
+      this.knot.setAttribute("transform", `translate(${m.x.toFixed(2)} ${m.y.toFixed(2)})`);
     }
     if (this.loaded) this.o.onHang?.(this.mid(), this.theta);
   }

@@ -4,7 +4,7 @@
 import { SessionProvider, signIn, signOut, useSession } from "next-auth/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useT } from "@/lib/i18n";
-import { NICK_MAX, savedNick, saveNick } from "@/lib/rank";
+import { claimName, NameTaken, NICK_MAX, savedNick } from "@/lib/rank";
 import { deleteAccountData, startSync, stopSync, syncAll } from "@/lib/sync";
 
 type User = { name: string; email: string };
@@ -174,22 +174,32 @@ function SignedIn({ user }: { user: User }) {
 function NameForm({ start = "", label, onDone, onCancel }: { start?: string; label: string; onDone: () => void; onCancel?: () => void }) {
   const { t } = useT();
   const [name, setName] = useState(start);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<"" | "taken" | "failed">("");
   const clean = name.replace(/\s+/g, " ").trim();
   return (
     <form
       className="nick uname"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (!clean) return;
-        saveNick(clean);
-        onDone();
+        if (!clean || busy) return;
+        setBusy(true);
+        setErr("");
+        try {
+          await claimName(clean); // usernames are unique: the server keeps it for this account
+          onDone();
+        } catch (x) {
+          setErr(x instanceof NameTaken ? "taken" : "failed");
+        }
+        setBusy(false);
       }}
     >
       <label htmlFor="uname">{label}</label>
       <div>
-        <input id="uname" value={name} maxLength={NICK_MAX} onChange={(e) => setName(e.target.value)} placeholder={t.nickHint} autoComplete="nickname" autoCapitalize="none" spellCheck={false} />
-        <button className="btn" disabled={!clean || clean === start}>{t.saveName}</button>
+        <input id="uname" value={name} maxLength={NICK_MAX} onChange={(e) => { setName(e.target.value); setErr(""); }} placeholder={t.nickHint} autoComplete="nickname" autoCapitalize="none" spellCheck={false} />
+        <button className="btn" disabled={!clean || clean === start || busy || err === "taken"}>{t.saveName}</button>
       </div>
+      {err && <p className="taken">{err === "taken" ? t.nameTaken : t.nameError}</p>}
       <p className="hint">{t.pickLead}</p>
       {onCancel && <button type="button" className="more" onClick={onCancel}>{t.cancel}</button>}
     </form>

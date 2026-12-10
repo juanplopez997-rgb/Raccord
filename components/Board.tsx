@@ -4,7 +4,7 @@ import { ensureSteps } from "@/lib/custom";
 import { clock, type Step } from "@/lib/game";
 import { useT } from "@/lib/i18n";
 import { Nudge } from "./Account";
-import { enterBoard, getBoard, getPath, NICK_MAX, savedNick, type Board as Data, type Entry, type Score } from "@/lib/rank";
+import { enterBoard, getBoard, getPath, NameTaken, NICK_MAX, savedNick, type Board as Data, type Entry, type Score } from "@/lib/rank";
 import { Steps } from "./ui";
 
 const TOP = 10;
@@ -33,6 +33,7 @@ export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, plac
   const [nick, setNick] = useState(savedNick);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(false);
+  const [taken, setTaken] = useState(false); // the nickname is someone else's
   const canEnter = !!score && !ranked;
   // Once in the ranking, a player can open any row to see the films used (rope by rope in a match).
   // undefined: loading, null: none were kept, false: couldn't load.
@@ -68,10 +69,14 @@ export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, plac
     if (!score) return;
     setBusy(true);
     setErr(false);
+    setTaken(false);
     try {
       show(await enterBoard(rk, score, name));
-    } catch {
-      setErr(true);
+    } catch (e) {
+      if (e instanceof NameTaken) {
+        setTaken(true);
+        load(); // the ranking still shows while another name is picked
+      } else setErr(true);
     }
     setBusy(false);
   };
@@ -134,9 +139,10 @@ export default function Board({ rk, score, ranked, lost, tiebreak, onPlace, plac
         <form className="nick" onSubmit={(e) => { e.preventDefault(); if (clean) join(clean); }}>
           <label htmlFor="nick">{t.nickLabel}</label>
           <div>
-            <input id="nick" value={nick} maxLength={NICK_MAX} onChange={(e) => setNick(e.target.value)} placeholder={t.nickHint} autoComplete="nickname" />
-            <button className="btn" disabled={!clean}>{t.joinRanking}</button>
+            <input id="nick" value={nick} maxLength={NICK_MAX} onChange={(e) => { setNick(e.target.value); setTaken(false); }} placeholder={t.nickHint} autoComplete="nickname" />
+            <button className="btn" disabled={!clean || taken}>{t.joinRanking}</button>
           </div>
+          {taken && <p className="taken">{t.nameTaken}</p>}
         </form>
       )}
       {(b === undefined || busy) && <p className="cap1">{t.loadingRank}</p>}
